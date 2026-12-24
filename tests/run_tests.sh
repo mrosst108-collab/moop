@@ -68,6 +68,11 @@ check "body <-> body exchanges the other way" "$y2" "$x1"
 
 # honesty: what is not implemented says so
 check "oversized values are refused, not truncated" "error: an 8-cell loop carries at most 255" "$(printf 'c is a world\n256 <-> c\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+max=9223372036854775807  # LONG_MAX where long is 64 bits
+check "the largest number survives intact" "1" "$(printf '%s\nquit\n' "$max" | "$BIN" 2>/dev/null | grep -c " $max\$")"
+check "one past the largest number is refused" "error: numbers go up to $max" "$(printf '%s\nquit\n' "${max%?}8" | "$BIN" 2>&1 >/dev/null)"
+check "very long numbers are refused, not cut short" "error: numbers go up to $max" "$(printf 'x is 12345678901234567890123456789012345\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "leading zeros are not overflow" "1" "$(printf '0000000000000000000000000000000000000042\nquit\n' | "$BIN" 2>/dev/null | grep -c ' 42$')"
 check "number-number bijection is honestly absent" "error: a bijection relates a value and a body, or two bodies" "$(printf '1 <-> 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "unknown names are reported" "error: unknown name 'ghost'" "$(printf 'ghost\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "unhosted messages are reported" "error: nothing in the lineage hosts \"dance\"" "$(printf 'world -> dance\nquit\n' | "$BIN" 2>&1 >/dev/null)"

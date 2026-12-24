@@ -1,3 +1,4 @@
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -321,12 +322,17 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
         return true;
     }
     case MOOP_NODE_NUMBER: {
-        char buf[32];
-        size_t n = node->len < sizeof buf - 1 ? node->len : sizeof buf - 1;
-        memcpy(buf, node->start, n);
-        buf[n] = '\0';
-        *out = (MoopValue){ .kind = MOOP_VAL_NUMBER,
-                            .number = strtol(buf, NULL, 10) };
+        /* refused, never clamped: a number that does not fit is an error */
+        long number = 0;
+        for (size_t i = 0; i < node->len; i++) {
+            int digit = node->start[i] - '0';
+            if (number > (LONG_MAX - digit) / 10) {
+                snprintf(err, errlen, "numbers go up to %ld", LONG_MAX);
+                return false;
+            }
+            number = number * 10 + digit;
+        }
+        *out = (MoopValue){ .kind = MOOP_VAL_NUMBER, .number = number };
         return true;
     }
     case MOOP_NODE_SEND:
