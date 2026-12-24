@@ -1,12 +1,26 @@
-#ifndef MOOP_ENCODE_H
-#define MOOP_ENCODE_H
+#ifndef MOOP_BRIDGE_H
+#define MOOP_BRIDGE_H
 
+#include <stdbool.h>
 #include "tapeloop.h"
+
+/* The bridge: everything the user layer can do to a body, in the one
+ * sanctioned shape: reversible effect inside, observation outside.
+ * Actors and protos (actor.h, proto.h) build on it. */
+
+/* MAYBE steps the core one tick and observes the cell under loop A's
+ * head. Deterministic (same tapes, same answers), and its only effect is
+ * a reversible step, so no information is lost. */
+bool moop_maybe(MoopCore *oracle);
+
+/* The same bridge walked the other way: gives back the answer the last
+ * moop_maybe drew and steps the core back to before the draw. */
+bool moop_unmaybe(MoopCore *oracle);
 
 /* The value encoding: how user-visible numbers live on tape states.
  * Bit i of a value is cell i of loop A.
  *
- * Everything here is built from involutions, so `<->` is bijective as
+ * It is built from involutions, so `<->` is bijective as
  * a fact, not a figure of speech:
  *
  * - moop_encode_xor deposits a value with gate-layer NOTs (XOR).

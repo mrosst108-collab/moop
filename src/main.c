@@ -1,7 +1,6 @@
 #include <stdio.h>
 #include <string.h>
 #include "eval.h"
-#include "lore.h"
 #include "moop.h"
 #include "parser.h"
 

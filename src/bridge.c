@@ -1,7 +1,20 @@
 #include <assert.h>
 #include <limits.h>
-#include "encode.h"
+#include "bridge.h"
 #include "gates.h"
+
+bool moop_maybe(MoopCore *oracle)
+{
+    moop_core_step(oracle);
+    return oracle->a.cells[oracle->a.head];
+}
+
+bool moop_unmaybe(MoopCore *oracle)
+{
+    bool drawn = oracle->a.cells[oracle->a.head];
+    moop_core_step_back(oracle);
+    return drawn;
+}
 
 #define VALUE_BITS (CHAR_BIT * sizeof(unsigned long))
 

@@ -3,8 +3,8 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include "lore.h"
 #include "parser.h"
-#include "proto.h"
 
 /* The evaluator: the user-facing layer of the interpreter.
  *
@@ -28,19 +28,6 @@
  * At startup the world is generated as the model prescribes: a
  * system-facing actor generates the system root, which generates the
  * user-facing root proto bound to the name `world`. */
-
-typedef enum {
-    MOOP_VAL_NUMBER,
-    MOOP_VAL_BOOL,
-    MOOP_VAL_PROTO,
-} MoopValueKind;
-
-typedef struct {
-    MoopValueKind kind;
-    long number;
-    bool truth;
-    MoopProto *proto;
-} MoopValue;
 
 void moop_eval_init(void);
 

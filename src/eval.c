@@ -3,10 +3,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include "encode.h"
+#include "bridge.h"
 #include "eval.h"
-#include "logic.h"
-#include "lore.h"
 
 /* --- bodies ---------------------------------------------------------- */
 

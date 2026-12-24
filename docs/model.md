@@ -94,7 +94,7 @@ moop segregates the machine into layers that must not blur:
 | | System layer | User layer |
 |---|---|---|
 | Memory | gate-based tape loops (`src/tapeloop.h`) | conventional RAM, byte-addressable (`src/ram.h`) |
-| Operators | reversible: NOT, CNOT, CCNOT, SWAP (`src/gates.h`) | irreversible: AND, OR, NAND, NOR, XOR, MAYBE (`src/logic.h`) |
+| Operators | reversible: NOT, CNOT, CCNOT, SWAP (`src/gates.h`) | irreversible: AND, OR, NAND, NOR, XOR (`src/logic.h`); MAYBE crosses the bridge (`src/bridge.h`) |
 | Character | never loses information; every op is self-inverse | forgets freely; values are consumed into results |
 
 Segregation rules:
@@ -116,7 +116,7 @@ Segregation rules:
 ## Value encoding
 
 Numbers live on tape states as binary: bit i of a value is cell i of
-loop A (`src/encode.{h,c}`). The primitives are involutions, keeping
+loop A (`src/bridge.{h,c}`). The primitives are involutions, keeping
 `<->` bijective as a fact:
 
 - **Deposit** (`moop_encode_xor`): XOR the value in via gate-layer NOTs.

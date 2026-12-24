@@ -1,7 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "actor.h"
-#include "encode.h"
+#include "bridge.h"
 #include "gates.h"
 #include "proto.h"
 #include "lexer.h"

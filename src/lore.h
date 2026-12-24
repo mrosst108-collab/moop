@@ -1,7 +1,24 @@
 #ifndef MOOP_LORE_H
 #define MOOP_LORE_H
 
-#include "eval.h"
+#include <stdbool.h>
+#include <stddef.h>
+#include "parser.h"
+#include "proto.h"
+
+/* What a word can denote. */
+typedef enum {
+    MOOP_VAL_NUMBER,
+    MOOP_VAL_BOOL,
+    MOOP_VAL_PROTO,
+} MoopValueKind;
+
+typedef struct {
+    MoopValueKind kind;
+    long number;
+    bool truth;
+    MoopProto *proto;
+} MoopValue;
 
 /* Everything a program has said with `is`. One table, because `is` has
  * one meaning (the left now denotes the right) and two designators:

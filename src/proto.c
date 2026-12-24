@@ -1,5 +1,5 @@
 #include <string.h>
-#include "logic.h"
+#include "bridge.h"
 #include "proto.h"
 
 /* Generation seeds the child's tapes by observing the generator's
