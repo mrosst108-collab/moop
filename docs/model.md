@@ -38,7 +38,8 @@ two properties are synergistic — each makes the other worth having:
 - Homoiconicity puts the program on the tapes: there is no designated
   program loop (the symmetric targets guarantee this — a read-only loop
   would be a frozen external program). Every cell is simultaneously
-  potential instruction (control) and potential data (target).
+  potential instruction and potential data; [tape.md](tape.md) gives the
+  instruction table and programs that run on it.
 - Reversibility means the state alone determines both future and past.
 - Together the system is **causally closed**: nothing outside the loops is
   needed to run forward or backward — and running backward from any state
@@ -218,8 +219,11 @@ delegation trees) → protos all the way down.
 ## Open questions
 
 - Whether one gate suffices in practice or the core grows a ring of gates.
-- How programs are encoded onto the loops, and how the surface language
-  (natural, Quorum-like syntax) compiles down to initial tape states.
+- Whether the core is universal as its loops grow. It has an instruction
+  set and runs small programs ([tape.md](tape.md)), including one that
+  rewrites itself, but the wiring fixes what order pairs meet in.
+- Whether the surface language should ever compile to tape programs. Today
+  it uses the tapes for values and draws only.
 - MAYBE's final semantics: nullary oracle draw (current design), or a binary
   operator (`a maybe b`) choosing between its operands.
 - How user RAM and the surface language exchange values with the system

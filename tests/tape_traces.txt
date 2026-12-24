@@ -1,0 +1,92 @@
+
+COPY x=0
+     0  A@0 00000000  B@0  1000000000000  bit 0  next PASS
+     1  A@1 00000000  B@12 1000000000000  bit 0  answer 00; undone
+
+COPY x=1
+     0  A@0 10000000  B@0  1000000000000  bit 1  next PASS
+     1  A@1 11000000  B@12 1100000000000  bit 1  answer 11; undone
+
+AND x=0 y=0
+     0  A@0 00000000  B@0  0000000000000  bit 0  next PASS
+     1  A@1 00000000  B@12 0000000000000  bit 0  answer 0; undone
+
+AND x=0 y=1
+     0  A@0 00000000  B@0  1000000000000  bit 0  next PASS
+     1  A@1 00000000  B@12 1000000000000  bit 0  answer 0; undone
+
+AND x=1 y=0
+     0  A@0 10000000  B@0  0000000000000  bit 0  next PASS
+     1  A@1 10000000  B@12 0000000000000  bit 0  answer 0; undone
+
+AND x=1 y=1
+     0  A@0 10000000  B@0  1000000000000  bit 1  next PASS
+     1  A@1 11000000  B@12 1100000000000  bit 1  answer 1; undone
+
+NAND x=0 y=0
+     0  A@0 01000000  B@0  0100000000000  bit 0  next NOT
+     1  A@1 01000000  B@12 0100000000000  bit 1  answer 1; undone
+
+NAND x=0 y=1
+     0  A@0 01000000  B@0  1100000000000  bit 0  next NOT
+     1  A@1 01000000  B@12 1100000000000  bit 1  answer 1; undone
+
+NAND x=1 y=0
+     0  A@0 11000000  B@0  0100000000000  bit 0  next NOT
+     1  A@1 11000000  B@12 0100000000000  bit 1  answer 1; undone
+
+NAND x=1 y=1
+     0  A@0 11000000  B@0  1100000000000  bit 1  next NOT
+     1  A@1 10000000  B@12 1000000000000  bit 0  answer 0; undone
+
+HALF ADDER x=0 y=0
+     0  A@0 00000000  B@0  0010000000000  bit 0  next PASS
+     1  A@1 00000000  B@12 0010000000000  bit 0  next CLEAR
+     2  A@2 00000000  B@11 0010000000000  bit 0  next PASS
+     3  A@3 00000000  B@10 0010000000000  bit 0  next PASS
+     4  A@4 00000000  B@9  0010000000000  bit 0  answer 00; undone
+
+HALF ADDER x=0 y=1
+     0  A@0 00001000  B@0  1010100000000  bit 0  next PASS
+     1  A@1 00001000  B@12 1010100000000  bit 0  next CLEAR
+     2  A@2 00001000  B@11 1010100000000  bit 0  next PASS
+     3  A@3 00001000  B@10 1010100000000  bit 0  next NOT
+     4  A@4 00001000  B@9  1010100000000  bit 1  answer 01; undone
+
+HALF ADDER x=1 y=0
+     0  A@0 10010000  B@0  0011000000000  bit 0  next PASS
+     1  A@1 10010000  B@12 0011000000000  bit 0  next CLEAR
+     2  A@2 10010000  B@11 0011000000000  bit 0  next NOT
+     3  A@3 10010000  B@10 0011000000000  bit 1  next PASS
+     4  A@4 10011000  B@9  0011100000000  bit 1  answer 01; undone
+
+HALF ADDER x=1 y=1
+     0  A@0 10011000  B@0  1011100000000  bit 1  next PASS
+     1  A@1 11011000  B@12 1111100000000  bit 1  next CLEAR
+     2  A@2 11111000  B@11 1101100000000  bit 0  next NOT
+     3  A@3 11111000  B@10 1101100000000  bit 1  next NOT
+     4  A@4 11110000  B@9  1101000000000  bit 0  answer 10; undone
+
+SELF-MODIFY x=0
+     0  A@0 10000000  B@0  0010000010000  bit 0  next PASS
+     1  A@1 10000000  B@12 0010000010000  bit 0  next CLEAR
+     2  A@2 10000000  B@11 0010000010000  bit 0  next PASS
+     3  A@3 10000000  B@10 0010000010000  bit 0  next PASS
+     4  A@4 10000000  B@9  0010000010000  bit 0  next PASS
+     5  A@5 10000000  B@8  0010000010000  bit 0  next PASS
+     6  A@6 10000000  B@7  0010000010000  bit 0  next PASS
+     7  A@7 10000000  B@6  0010000010000  bit 0  next NOT
+     8  A@0 10000000  B@5  0010000010000  bit 1  next PASS
+     9  A@1 11000000  B@4  0010000011000  bit 1  answer 1; undone
+
+SELF-MODIFY x=1
+     0  A@0 10000000  B@0  1010000010000  bit 1  next PASS
+     1  A@1 11000000  B@12 1110000010000  bit 1  next CLEAR
+     2  A@2 11100000  B@11 1100000010000  bit 0  next PASS
+     3  A@3 11100000  B@10 1100000010000  bit 0  next PASS
+     4  A@4 11100000  B@9  1100000010000  bit 0  next PASS
+     5  A@5 11100000  B@8  1100000010000  bit 0  next PASS
+     6  A@6 11100000  B@7  1100000010000  bit 0  next PASS
+     7  A@7 11100000  B@6  1100000010000  bit 0  next NOT
+     8  A@0 11100000  B@5  1100000010000  bit 1  next CLEAR
+     9  A@1 10100000  B@4  1100000011000  bit 0  answer 0; undone

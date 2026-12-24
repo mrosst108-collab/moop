@@ -37,6 +37,11 @@ layers: an unpredictable-looking but replayable truth value drawn from the
 reversible core. See [docs/model.md](docs/model.md) for the wiring and open
 design questions.
 
+The tapes run programs of their own: each pair of cells is an instruction
+to a bit travelling the loops, which rewrites the pair as it passes.
+[docs/tape.md](docs/tape.md) has the instruction table and programs,
+including a half adder and one that rewrites itself.
+
 ## Building
 
 ```sh

@@ -6,7 +6,8 @@ BUILD   := build
 BIN     := $(BUILD)/moop
 SRC     := $(wildcard src/*.c)
 OBJ     := $(SRC:src/%.c=$(BUILD)/%.o)
-TESTBIN := $(BUILD)/test_core
+TESTBIN := $(BUILD)/test_core $(BUILD)/test_tape
+CORE    := src/bridge.c src/gates.c src/tapeloop.c
 
 all: $(BIN)
 
@@ -21,13 +22,18 @@ $(BUILD)/%.o: src/%.c $(HDR) | $(BUILD)
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(TESTBIN): tests/test_core.c $(filter-out $(BUILD)/main.o,$(OBJ)) | $(BUILD)
+$(TESTBIN): $(BUILD)/%: tests/%.c $(filter-out $(BUILD)/main.o,$(OBJ)) | $(BUILD)
 	$(CC) $(CFLAGS) -Isrc -o $@ $^
 
 test: $(BIN) $(TESTBIN)
 	sh tests/run_tests.sh
 
+# Every configuration of the 8x13 core: too slow for every `make test`.
+exhaustive: | $(BUILD)
+	$(CC) $(CFLAGS) -O2 -Isrc -o $(BUILD)/exhaustive tests/test_tape.c $(CORE)
+	$(BUILD)/exhaustive --exhaustive
+
 clean:
 	rm -rf $(BUILD)
 
-.PHONY: all test clean
+.PHONY: all test exhaustive clean

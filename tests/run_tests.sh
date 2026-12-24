@@ -16,6 +16,8 @@ check() {
 
 check "--version prints version" "moop 0.9.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
+check "tape programs pass" "0" "$(build/test_tape > /dev/null; echo $?)"
+check "tape programs run exactly as recorded" "" "$(build/test_tape --trace | diff - tests/tape_traces.txt)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 

@@ -54,6 +54,7 @@ When adding operators, put them in the layer that matches their information beha
 ```sh
 make          # build the interpreter to build/moop
 make test     # build, then run tests/run_tests.sh against build/moop
+make exhaustive  # check every 8x13 core configuration (under a minute); run after any wiring change
 make clean    # remove build/
 ./build/moop            # start the REPL ("quit" exits)
 ./build/moop --seed 42  # start the REPL with a fixed seed for `chance`
@@ -65,12 +66,13 @@ There is no separate lint step; the build uses `-Wall -Wextra -Wpedantic` and wa
 ## Toolchain notes
 
 - The Makefile probes the compiler and uses `-std=c23` when supported, falling back to `-std=c2x` (GCC 13, the compiler in this environment, only knows `c2x`). Both mean C23; write C23 code.
-- Tests come in two layers, both run by `make test`: `tests/test_core.c` (C unit tests linked against everything in `src/` except `main.c`, built to `build/test_core`) and `tests/run_tests.sh` (POSIX-sh smoke tests against the binaries, using the `check` expected-vs-actual helper). Add C tests for core semantics, `check` lines for CLI behavior.
+- Tests come in three parts, all run by `make test`: `tests/test_core.c` (C unit tests linked against everything in `src/` except `main.c`, built to `build/test_core`), `tests/test_tape.c` (tape programs, linked the same way; `build/test_tape --trace` must match `tests/tape_traces.txt`, so regenerate and read the diff when a program is added) and `tests/run_tests.sh` (POSIX-sh smoke tests against the binaries, using the `check` expected-vs-actual helper). Add C tests for core semantics, `check` lines for CLI behavior.
 
 ## Structure and state
 
 - `src/` — interpreter sources. All `.c` files in `src/` are compiled and linked into the single `moop` binary (`src/moop.h` holds the version constant). `src/tapeloop.{h,c}` is the computational core; `src/gates.{h,c}` the reversible operators; `src/logic.{h,c}` the irreversible operators; `src/ram.{h,c}` user-facing memory; `src/noise.{h,c}` the noise port behind `chance`; `src/actor.{h,c}` the actor runtime; `src/proto.{h,c}` the generative proto hierarchy; `src/bridge.{h,c}` everything the user layer can do to a body (MAYBE and the value encoding); `src/lexer.{h,c}`, `src/parser.{h,c}`, `src/eval.{h,c}` the interpreter pipeline; `src/lore.{h,c}` everything said with `is` (the values words denote, names and taught chains, one table; it does not depend on the evaluator). Keep the split: bodies change by reversible effects in `eval.c`, definitions only through `lore.c`, and where a chain is running (receiver, depth, error buffer) travels as a `Context` argument, never as a global.
 - `docs/model.md` — the core model's design rationale and open questions; keep it in sync with wiring changes.
+- `docs/tape.md` — the tapes as a machine: the instruction table (the pair ahead tells the travelling bit PASS, NOT or CLEAR), tape programs, and what was measured over every 8x13 configuration. System-facing: never surface it in the language.
 - `docs/syntax.md` — surface syntax design notes and decisions.
 - `docs/derivation.md` — the design methodology: moop as a derived language, the deletion test, and what a feature proposal must prove.
 - `tests/` — see the test layers above.
