@@ -1,3 +1,4 @@
+#include <inttypes.h>
 #include <stdio.h>
 #include <string.h>
 #include "eval.h"
@@ -127,17 +128,55 @@ static void repl(void)
     }
 }
 
+/* The whole of `text` as a number, or false. */
+static bool read_seed(const char *text, uint64_t *seed)
+{
+    uint64_t n = 0;
+    if (*text == '\0')
+        return false;
+    for (; *text != '\0'; text++) {
+        if (*text < '0' || *text > '9')
+            return false;
+        uint64_t digit = (uint64_t)(*text - '0');
+        if (n > (UINT64_MAX - digit) / 10)
+            return false;
+        n = n * 10 + digit;
+    }
+    *seed = n;
+    return true;
+}
+
+static bool outside_seed(uint64_t *seed)
+{
+    FILE *f = fopen("/dev/urandom", "rb");
+    bool ok = f != NULL && fread(seed, sizeof *seed, 1, f) == 1;
+    if (f != NULL)
+        fclose(f);
+    return ok;
+}
+
 int main(int argc, char **argv)
 {
-    if (argc > 1) {
-        if (strcmp(argv[1], "--version") == 0) {
-            printf("moop %s\n", MOOP_VERSION);
-            return 0;
+    uint64_t seed;
+    if (argc == 2 && strcmp(argv[1], "--version") == 0) {
+        printf("moop %s\n", MOOP_VERSION);
+        return 0;
+    }
+    if (argc > 1 && strcmp(argv[1], "--seed") == 0) {
+        if (argc != 3 || !read_seed(argv[2], &seed)) {
+            fprintf(stderr, "error: --seed takes one number, up to %ju\n",
+                    (uintmax_t)UINT64_MAX);
+            return 1;
         }
+    } else if (argc > 1) {
         fprintf(stderr, "error: running files is not implemented yet\n");
         return 1;
+    } else if (!outside_seed(&seed)) {
+        fprintf(stderr, "error: no source of chance here; "
+                        "choose one with --seed\n");
+        return 1;
     }
-    moop_eval_init();
+    moop_eval_init(seed);
     repl();
     return 0;
 }

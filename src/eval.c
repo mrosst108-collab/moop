@@ -47,8 +47,8 @@ static MoopValue a_truth(bool truth)
     return (MoopValue){ .kind = MOOP_VAL_BOOL, .truth = truth };
 }
 
-/* actor -> system root -> world */
-void moop_eval_init(void)
+/* actor -> system root -> world, and chance from outside */
+void moop_eval_init(uint64_t seed)
 {
     static bool done = false;
     static MoopActor actor;
@@ -56,6 +56,8 @@ void moop_eval_init(void)
     static bool b[7] = {0, 1, 1, 0, 1, 0, 1}, marks_b[7];
     static MoopMessage table[2];
     static Body root;
+    static MoopNoise noise;
+    static MoopProto chance = { .facing = MOOP_FACING_USER, .noise = &noise };
     if (done)
         return;
     done = true;
@@ -66,6 +68,8 @@ void moop_eval_init(void)
                              root.table, TABLE_CAP);
     birth(&root.proto, &world);
     moop_lore_name("world", 5, a_proto(&world.proto));
+    noise.seed = seed;
+    moop_lore_name("chance", 6, a_proto(&chance));
 }
 
 /* --- context --------------------------------------------------------- */
@@ -142,6 +146,12 @@ static bool run_taught(const Context *cx, const MoopLore *taught,
     return true;
 }
 
+/* Reading or mirroring a port would look random and not be. */
+static bool refuse_port(const Context *cx)
+{
+    return refuse(cx, "chance has no tapes; a proto born from it does");
+}
+
 /* Dispatch: innate, then taught (delegating), then C-hosted. */
 static bool send(const Context *cx, MoopValue to, const MoopNode *msg,
                  Way way, MoopValue *out)
@@ -150,16 +160,17 @@ static bool send(const Context *cx, MoopValue to, const MoopNode *msg,
         return refuse(cx, "a message must be a name");
     if (to.kind != MOOP_VAL_PROTO)
         return refuse(cx, "only protos host messages (yet)");
-    MoopCore *core = &to.proto->core;
 
     if (says(msg, "maybe")) {
-        *out = a_truth(way == FORWARD    ? moop_maybe(core)
-                       : way == BACKWARD ? moop_unmaybe(core)
+        *out = a_truth(way == FORWARD    ? moop_proto_draw(to.proto)
+                       : way == BACKWARD ? moop_proto_undraw(to.proto)
                                          : false);
         return true;
     }
     if (says(msg, "value")) {
-        *out = a_number((long)moop_decode(core));
+        if (moop_proto_is_port(to.proto))
+            return refuse_port(cx);
+        *out = a_number((long)moop_decode(&to.proto->core));
         return true;
     }
 
@@ -199,6 +210,9 @@ static bool inherits(const Context *cx, MoopValue child, MoopValue parent,
 static bool mirror(const Context *cx, MoopValue l, MoopValue r, Way way,
                    MoopValue *out)
 {
+    if ((l.kind == MOOP_VAL_PROTO && moop_proto_is_port(l.proto)) ||
+        (r.kind == MOOP_VAL_PROTO && moop_proto_is_port(r.proto)))
+        return refuse_port(cx);
     if (l.kind == MOOP_VAL_PROTO && r.kind == MOOP_VAL_PROTO) {
         if (way != CHECK)
             moop_exchange(&l.proto->core, &r.proto->core);

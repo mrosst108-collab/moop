@@ -340,6 +340,33 @@ static void test_proto_generation(void)
           "generating costs the generator nothing irreversible");
 }
 
+static void test_noise(void)
+{
+    MoopNoise noise = { .seed = 42 }, again = { .seed = 42 };
+    static bool drawn[20000];
+    int ones = 0, repeats = 0;
+    bool same = true, back = true;
+    for (int i = 0; i < 20000; i++) {
+        drawn[i] = moop_noise_draw(&noise);
+        same = same && moop_noise_draw(&again) == drawn[i];
+        ones += drawn[i];
+        repeats += i > 0 && drawn[i] == drawn[i - 1];
+    }
+    check(same, "the same seed draws the same noise");
+    check(ones > 9600 && ones < 10400 && repeats > 9600 && repeats < 10400,
+          "noise is even, and a draw says nothing about the next");
+    for (int i = 20000; i-- > 0;)
+        back = back && moop_noise_undraw(&noise) == drawn[i];
+    check(back && noise.head == 0, "undrawing gives the noise back in reverse");
+
+    MoopProto port = { .facing = MOOP_FACING_USER, .noise = &noise }, child;
+    bool a[8], ma[8], b[13], mb[13];
+    moop_proto_generate(&port, &child, a, ma, 8, b, mb, 13, NULL, 0);
+    check(memcmp(a, drawn, 8) == 0 && memcmp(b, drawn + 8, 13) == 0 &&
+          child.parent == &port && !moop_proto_is_port(&child),
+          "a birth from a port is an ordinary proto with random tapes");
+}
+
 static void test_lexer(void)
 {
     MoopLexer lx;
@@ -454,6 +481,7 @@ static void test_parser(void)
 
 int main(void)
 {
+    test_noise();
     test_lexer();
     test_parser();
     test_ccnot_truth_table();

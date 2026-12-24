@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include "actor.h"
+#include "noise.h"
 #include "tapeloop.h"
 
 /* Protos: the generative object hierarchy.
@@ -51,7 +52,22 @@ struct MoopProto {
     size_t capacity;
     MoopProto *parent;          /* delegation; NULL at either root */
     MoopFacing facing;
+    MoopNoise *noise;           /* NULL, or this is a noise port */
 };
+
+/* A noise port is a user-facing root whose answers come from outside the
+ * machine. It is not generated and has no tapes: `core` is empty, and
+ * drawing is all it does. A child born from it is an ordinary proto with
+ * random tapes. */
+static inline bool moop_proto_is_port(const MoopProto *proto)
+{
+    return proto->noise != NULL;
+}
+
+/* MAYBE, asked of a proto: from its tapes, or from outside if it is a
+ * port. Exact inverses either way. */
+bool moop_proto_draw(MoopProto *proto);
+bool moop_proto_undraw(MoopProto *proto);
 
 /* The system-facing actor generates the system-facing root proto. */
 void moop_actor_generate_root(MoopActor *actor, MoopProto *root,

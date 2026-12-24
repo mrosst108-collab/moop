@@ -27,9 +27,11 @@
  *
  * At startup the world is generated as the model prescribes: a
  * system-facing actor generates the system root, which generates the
- * user-facing root proto bound to the name `world`. */
+ * user-facing root proto bound to the name `world`. Beside it stands
+ * `chance`, the noise port: the only thing that differs between runs. */
 
-void moop_eval_init(void);
+/* The seed fixes every answer `chance` will give. */
+void moop_eval_init(uint64_t seed);
 
 /* Evaluate one parsed line. On success returns true; *quiet is set for
  * definitions (which print nothing). On failure returns false with a

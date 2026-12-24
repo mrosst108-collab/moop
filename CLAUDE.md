@@ -56,6 +56,7 @@ make          # build the interpreter to build/moop
 make test     # build, then run tests/run_tests.sh against build/moop
 make clean    # remove build/
 ./build/moop            # start the REPL ("quit" exits)
+./build/moop --seed 42  # start the REPL with a fixed seed for `chance`
 ./build/moop --version  # print version
 ```
 
@@ -68,7 +69,7 @@ There is no separate lint step; the build uses `-Wall -Wextra -Wpedantic` and wa
 
 ## Structure and state
 
-- `src/` — interpreter sources. All `.c` files in `src/` are compiled and linked into the single `moop` binary (`src/moop.h` holds the version constant). `src/tapeloop.{h,c}` is the computational core; `src/gates.{h,c}` the reversible operators; `src/logic.{h,c}` the irreversible operators; `src/ram.{h,c}` user-facing memory; `src/actor.{h,c}` the actor runtime; `src/proto.{h,c}` the generative proto hierarchy; `src/bridge.{h,c}` everything the user layer can do to a body (MAYBE and the value encoding); `src/lexer.{h,c}`, `src/parser.{h,c}`, `src/eval.{h,c}` the interpreter pipeline; `src/lore.{h,c}` everything said with `is` (the values words denote, names and taught chains, one table; it does not depend on the evaluator). Keep the split: bodies change by reversible effects in `eval.c`, definitions only through `lore.c`, and where a chain is running (receiver, depth, error buffer) travels as a `Context` argument, never as a global.
+- `src/` — interpreter sources. All `.c` files in `src/` are compiled and linked into the single `moop` binary (`src/moop.h` holds the version constant). `src/tapeloop.{h,c}` is the computational core; `src/gates.{h,c}` the reversible operators; `src/logic.{h,c}` the irreversible operators; `src/ram.{h,c}` user-facing memory; `src/noise.{h,c}` the noise port behind `chance`; `src/actor.{h,c}` the actor runtime; `src/proto.{h,c}` the generative proto hierarchy; `src/bridge.{h,c}` everything the user layer can do to a body (MAYBE and the value encoding); `src/lexer.{h,c}`, `src/parser.{h,c}`, `src/eval.{h,c}` the interpreter pipeline; `src/lore.{h,c}` everything said with `is` (the values words denote, names and taught chains, one table; it does not depend on the evaluator). Keep the split: bodies change by reversible effects in `eval.c`, definitions only through `lore.c`, and where a chain is running (receiver, depth, error buffer) travels as a `Context` argument, never as a global.
 - `docs/model.md` — the core model's design rationale and open questions; keep it in sync with wiring changes.
 - `docs/syntax.md` — surface syntax design notes and decisions.
 - `docs/derivation.md` — the design methodology: moop as a derived language, the deletion test, and what a feature proposal must prove.
@@ -91,7 +92,7 @@ Relational operators. **Words are canonical** (Quorum-like vocabulary; naturalis
 
 **Ubiquitous homoiconicity is layered** (decided): each layer keeps code as data in its own medium — system code on the tapes, user code (taught chains) in RAM. Nothing user-facing goes on the tapes, and no taught behavior may bypass the bridge shape. Dispatch order: innate → taught (delegating up the lineage) → C-hosted tables.
 
-At startup the evaluator builds the world as the model prescribes: static actor → system root → user-facing root proto, bound to the name `world`. Values are numbers, booleans, and proto references. `<->` lexes before `<-` (longest match); stray characters are lex errors, never guessed at.
+At startup the evaluator builds the world as the model prescribes: static actor → system root → user-facing root proto, bound to the name `world`. Beside it is `chance`, the only source of nondeterminism: a root proto with a seeded, reversible noise tape instead of a body (`--seed N` replays a run). Draw through `moop_proto_draw`/`moop_proto_undraw`, never from the core directly, and never let noise in anywhere else. Values are numbers, booleans, and proto references. `<->` lexes before `<-` (longest match); stray characters are lex errors, never guessed at.
 
 Current state: core, gates, logic, RAM, actors, protos, encoding, lexer, parser, and an evaluator with user-defined messages (single-line and indented-block bodies) and gate-backed bijections are implemented and tested — moop is a working prototype-based OOP language (article births, teaching, delegation, override, implicit receiver, late binding, word vocabulary, whitespace blocks) whose `mirrors` compiles to real gates and whose messages run backwards (`unask`). Interpreter bodies use 8/13-cell loops (values 0..255). Not implemented (and honestly erroring): number↔number bijections (definable invertible functions), running births or computed operands backwards, running files, reflection (reading taught chains back as values), nested definitions inside blocks. The REPL deliberately reports what it cannot do rather than pretending — keep that honesty: never stub behavior in a way that silently looks functional.
 

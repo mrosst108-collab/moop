@@ -113,6 +113,20 @@ Segregation rules:
   observed, then steps back. Actors (below) generalize
   this same shape into the object model.
 
+## The noise port
+
+The machine itself is deterministic. Noise comes from outside through one
+port (`src/noise.{h,c}`), modelled as a tape too long to store: cell i is
+a fixed function of the seed, and a draw moves the head by one. A draw is
+therefore a reversible effect with an observation outside, the sanctioned
+bridge shape, and it undoes without a log.
+
+A port is a user-facing root proto (`chance`) with noise where a body
+would be. It is the one root that is not generated. `moop_proto_draw`
+asks MAYBE of either kind, so a birth from a port seeds an ordinary body
+with random tapes. The tapes never contain noise the program did not ask
+for.
+
 ## Value encoding
 
 Numbers live on tape states as binary: bit i of a value is cell i of

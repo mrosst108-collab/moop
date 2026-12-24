@@ -133,6 +133,40 @@ Rules:
   and asking then returns.
 - There is no arrow alias, and `unask` cannot teach.
 
+## Chance: the noise port
+
+`chance` is a name bound at startup, beside `world`. Noise enters moop
+there and nowhere else.
+
+```
+chance ask maybe     ; a fresh answer
+chance unask maybe   ; the same answer, given back
+rex is a chance      ; rex is born with random tapes
+rex ask value        ; so this is a random number, 0..255
+```
+
+Its derivation:
+
+- **Forced by** determinism: every body descends from fixed tapes, so
+  without a port every run is the same run, and `maybe` can only replay
+  it.
+- **Compounds with** what is already there: `ask` draws, `unask`
+  undraws, birth randomizes a whole body. It adds one name and no
+  grammar.
+- **Survives the deletion test**: no arrangement of deterministic bodies
+  can produce something from outside.
+
+Rules:
+
+- **Reversible.** The noise is a fixed tape with a moving head, computed
+  from a seed, so going back finds the same answers and nothing is
+  logged.
+- **Replayable.** The operating system picks the seed; `moop --seed 42`
+  fixes it, and the whole run with it.
+- **No tapes.** `chance ask value` and `mirrors` on `chance` are refused.
+  A proto born from it has ordinary tapes.
+- **Not for secrets.** It suits games, simulations and sampling.
+
 ## The receiver (decided: no keyword)
 
 There is no `self`/`me` word. Every context has a **receiver**, and a

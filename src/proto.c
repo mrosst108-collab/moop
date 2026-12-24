@@ -7,12 +7,34 @@
  * Deterministic given the generator's state, and reversible for the
  * generator: stepping it back len_a + len_b ticks returns it to the
  * moment before the birth. */
-static void seed(MoopCore *generator, MoopCore *child)
+static void seed(MoopCore *child, bool (*draw)(void *), void *generator)
 {
     for (size_t i = 0; i < child->a.len; i++)
-        child->a.cells[i] = moop_maybe(generator);
+        child->a.cells[i] = draw(generator);
     for (size_t i = 0; i < child->b.len; i++)
-        child->b.cells[i] = moop_maybe(generator);
+        child->b.cells[i] = draw(generator);
+}
+
+static bool draw_from_core(void *core)
+{
+    return moop_maybe(core);
+}
+
+static bool draw_from_proto(void *proto)
+{
+    return moop_proto_draw(proto);
+}
+
+bool moop_proto_draw(MoopProto *proto)
+{
+    return moop_proto_is_port(proto) ? moop_noise_draw(proto->noise)
+                                     : moop_maybe(&proto->core);
+}
+
+bool moop_proto_undraw(MoopProto *proto)
+{
+    return moop_proto_is_port(proto) ? moop_noise_undraw(proto->noise)
+                                     : moop_unmaybe(&proto->core);
 }
 
 static void proto_init(MoopProto *proto,
@@ -25,6 +47,7 @@ static void proto_init(MoopProto *proto,
     proto->messages = table;
     proto->hosted = 0;
     proto->capacity = capacity;
+    proto->noise = NULL;
 }
 
 void moop_actor_generate_root(MoopActor *actor, MoopProto *root,
@@ -34,7 +57,7 @@ void moop_actor_generate_root(MoopActor *actor, MoopProto *root,
 {
     proto_init(root, cells_a, marks_a, len_a, cells_b, marks_b, len_b,
                table, capacity);
-    seed(&actor->core, &root->core);
+    seed(&root->core, draw_from_core, &actor->core);
     root->parent = NULL; /* nothing delegates into an actor */
     root->facing = MOOP_FACING_SYSTEM;
 }
@@ -46,7 +69,7 @@ void moop_proto_generate(MoopProto *generator, MoopProto *child,
 {
     proto_init(child, cells_a, marks_a, len_a, cells_b, marks_b, len_b,
                table, capacity);
-    seed(&generator->core, &child->core);
+    seed(&child->core, draw_from_proto, generator);
     if (generator->facing == MOOP_FACING_SYSTEM) {
         /* the system root generates user-facing roots: delegation
          * must not cross the layer boundary */

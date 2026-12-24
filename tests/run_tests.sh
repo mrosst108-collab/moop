@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.7.0" "$("$BIN" --version)"
+check "--version prints version" "moop 0.8.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
@@ -84,6 +84,23 @@ check "a refused unask changes nothing" "$(moop "${stuck}rex ask value")" "$(moo
 check "computed operands refuse to run backwards" "error: a computed operand cannot run backwards " "$(moop 'dog is a world\nbox is a world\ndog ask copy is ask value mirrors box\ndog unask copy')"
 check "unknown messages refuse to run backwards" 'error: nothing in the lineage can run "dance" backwards ' "$(moop 'world unask dance')"
 check "unask teaches nothing" "error: only names and messages can be defined " "$(moop 'world unask dance is ask maybe')"
+
+# chance: the noise port
+seeded() { printf "$2\nquit\n" | "$BIN" --seed "$1" 2>&1 | sed 's/^\(moop> \|\.\.\.\.> \)*//' | grep -E '^(true|false|[0-9]+|error.*)$' | tr '\n' ' '; }
+draws=$(printf 'chance ask maybe\\n%.0s' $(seq 64))
+check "a seed replays a run" "$(seeded 42 "$draws")" "$(seeded 42 "$draws")"
+check "another seed is another run" "yes" "$([ "$(seeded 42 "$draws")" != "$(seeded 43 "$draws")" ] && echo yes)"
+check "runs differ without a seed" "yes" "$([ "$(moop "$draws")" != "$(moop "$draws")" ] && echo yes)"
+check "chance leaves the world alone" "$(moop 'x is a world\nx ask value\nx ask maybe')" "$(moop 'c is a chance\nx is a world\nx ask value\nx ask maybe')"
+toss='toss is a world\ntoss ask flip is\n    chance ask maybe\n    mirrors 5\n    chance ask maybe\n\n'
+check "unask gives chance back" "$(seeded 7 "$toss$draws")" "$(seeded 7 "${toss}x is toss ask flip\nx is toss unask flip\n$draws")"
+check "births from chance are random" "yes" "$([ "$(seeded 1 'r is a chance\nr ask value\nr is a chance\nr ask value')" != "$(seeded 2 'r is a chance\nr ask value\nr is a chance\nr ask value')" ] && echo yes)"
+check "births from chance inherit from it" "true " "$(moop 'r is a chance\nr inherits chance')"
+port='error: chance has no tapes; a proto born from it does '
+check "chance has no value" "$port" "$(moop 'chance ask value')"
+check "chance does not mirror" "$port$port" "$(moop '5 mirrors chance\nworld mirrors chance')"
+check "a bad seed is refused" "error: --seed takes one number, up to 18446744073709551615" "$("$BIN" --seed 12x 2>&1 </dev/null)"
+check "an oversized seed is refused" "error: --seed takes one number, up to 18446744073709551615" "$("$BIN" --seed 18446744073709551616 2>&1 </dev/null)"
 
 # honesty: what is not implemented says so
 check "oversized values are refused, not truncated" "error: an 8-cell loop carries at most 255" "$(printf 'c is a world\n256 <-> c\nquit\n' | "$BIN" 2>&1 >/dev/null)"
