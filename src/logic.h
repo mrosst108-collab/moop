@@ -24,4 +24,8 @@ bool moop_nor(bool a, bool b);
 bool moop_xor(bool a, bool b);
 bool moop_maybe(MoopCore *oracle);
 
+/* The same bridge walked the other way: gives back the answer the last
+ * moop_maybe drew and steps the core back to before the draw. */
+bool moop_unmaybe(MoopCore *oracle);
+
 #endif

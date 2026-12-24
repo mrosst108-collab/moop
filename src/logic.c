@@ -11,3 +11,10 @@ bool moop_maybe(MoopCore *oracle)
     moop_core_step(oracle);
     return oracle->a.cells[oracle->a.head];
 }
+
+bool moop_unmaybe(MoopCore *oracle)
+{
+    bool drawn = oracle->a.cells[oracle->a.head];
+    moop_core_step_back(oracle);
+    return drawn;
+}

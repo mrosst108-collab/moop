@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.6.0" "$("$BIN" --version)"
+check "--version prints version" "moop 0.7.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
@@ -65,6 +65,25 @@ x1=$(echo "$ex" | sed -n 1p); y1=$(echo "$ex" | sed -n 2p)
 x2=$(echo "$ex" | sed -n 3p); y2=$(echo "$ex" | sed -n 4p)
 check "body <-> body exchanges one way" "$x2" "$y1"
 check "body <-> body exchanges the other way" "$y2" "$x1"
+
+# unask: messages run backwards
+moop() { printf "$1\nquit\n" | "$BIN" 2>&1 | sed 's/^\(moop> \|\.\.\.\.> \)*//' | grep -E '^(true|false|[0-9]+|error.*)$' | tr '\n' ' '; }
+trick='dog is a world\nbox is a world\ndog ask step is\n    ask maybe\n    ask maybe\n\ndog ask trick is\n    mirrors 5\n    ask step\n    mirrors box ask maybe\n    box mirrors 9\n    ask maybe\n\nrex is a dog\n'
+look='rex ask value\nbox ask value\nrex ask maybe\nrex ask maybe\nrex ask maybe\nrex ask maybe\nrex ask maybe\nrex ask maybe\nrex ask maybe\nrex ask maybe\nbox ask maybe\nbox ask maybe\nbox ask maybe\n'
+before=$(moop "$trick$look")
+check "a taught message changes its bodies" "yes" "$([ "$before" != "$(moop "${trick}x is rex ask trick\n$look")" ] && echo yes)"
+check "unask restores what ask changed" "$before" "$(moop "${trick}x is rex ask trick\nx is rex unask trick\n$look")"
+check "ask restores what unask changed" "$before" "$(moop "${trick}x is rex unask trick\nx is rex ask trick\n$look")"
+answers=$(moop "${trick}rex ask trick\nrex unask trick")
+check "unask gives the answer back" "${answers%% *}" "$(echo "$answers" | cut -d' ' -f2)"
+back='dog ask back is unask trick\n'
+check "unasking an unask is asking" "$(moop "$trick${back}x is rex ask trick\n$look")" "$(moop "$trick${back}x is rex unask back\n$look")"
+stuck='dog is a world\nrex is a dog\ndog ask litter is\n    a dog\n    mirrors 5\n\n'
+check "births refuse to run backwards" "error: a birth cannot run backwards " "$(moop "${stuck}rex unask litter")"
+check "a refused unask changes nothing" "$(moop "${stuck}rex ask value")" "$(moop "${stuck}rex unask litter\nrex ask value" | sed 's/error: a birth cannot run backwards //')"
+check "computed operands refuse to run backwards" "error: a computed operand cannot run backwards " "$(moop 'dog is a world\nbox is a world\ndog ask copy is ask value mirrors box\ndog unask copy')"
+check "unknown messages refuse to run backwards" 'error: nothing in the lineage can run "dance" backwards ' "$(moop 'world unask dance')"
+check "unask teaches nothing" "error: only names and messages can be defined " "$(moop 'world unask dance is ask maybe')"
 
 # honesty: what is not implemented says so
 check "oversized values are refused, not truncated" "error: an 8-cell loop carries at most 255" "$(printf 'c is a world\n256 <-> c\nquit\n' | "$BIN" 2>&1 >/dev/null)"

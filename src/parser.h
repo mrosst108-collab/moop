@@ -8,7 +8,7 @@
  * meaning, never in shape):
  *
  *   statement := chain ["is" [chain]]
- *   chain     := [term] ((-> | <- | <->) term)*   ; associates left
+ *   chain     := [term] ((-> | unask | <- | <->) term)*   ; associates left
  *   term      := ("a" | "an") term | WORD | NUMBER
  *
  * `a -> b -> c` is ((a -> b) -> c): a pipeline, reading left to right.
@@ -41,6 +41,7 @@ typedef enum {
     MOOP_NODE_RECEIVER, /* implicit head of a chain that starts with an op */
     MOOP_NODE_BIRTH,    /* a/an: left = the generator term */
     MOOP_NODE_SEND,     /* ->  */
+    MOOP_NODE_UNSEND,   /* unask */
     MOOP_NODE_INHERIT,  /* <-  */
     MOOP_NODE_BIJECT,   /* <-> */
     MOOP_NODE_IS,       /* left = designator, right = chain (-1: block) */

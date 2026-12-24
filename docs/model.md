@@ -108,7 +108,9 @@ Segregation rules:
   `moop_maybe(core)` advances the reversible core one tick and observes the
   cell under loop A's head — deterministic and reproducible (same tapes →
   same answers), and its only effect on the system layer is a reversible
-  step, so even the bridge loses no information. Actors (below) generalize
+  step, so even the bridge loses no information. `moop_unmaybe(core)` walks
+  the same bridge the other way: it observes the cell the last draw
+  observed, then steps back. Actors (below) generalize
   this same shape into the object model.
 
 ## Value encoding

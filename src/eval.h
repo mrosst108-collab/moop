@@ -17,6 +17,9 @@
  *   x -> message    sends: `maybe` observes x's reversible body,
  *                   `value` decodes it, anything else is looked up in
  *                   x's taught and hosted tables (delegating)
+ *   x unask message  runs a message backwards: last chain first, every
+ *                   effect inverted, giving back the answer; checked
+ *                   whole first, so a refusal changes nothing
  *   child <- parent lineage predicate: true iff parent is child's
  *                   birth-fixed delegation parent
  *   x <-> y         gate-backed involutions: value deposit / body

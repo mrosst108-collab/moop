@@ -6,11 +6,11 @@ Design notes for the surface language. The pipeline is lex
 the end); `<->` does not, and says so.
 
 Guiding principle: **minimalism through synergy and orthogonality** —
-one grammar rule, four operators with one non-overlapping job each, and
+one grammar rule, a few operators with one non-overlapping job each, and
 every construct must compound with the machine model rather than sit
 beside it.
 
-## The four relational operators
+## The relational operators
 
 Words are the canonical spellings (Quorum's evidence: words read better
 than symbols, especially for newcomers); the arrows are exact aliases —
@@ -21,6 +21,7 @@ messages.
 | Word | Arrow | Reading | Symmetry | Layer |
 |---|---|---|---|---|
 | `ask` | `->` | message passing | asymmetric | user (irreversible) |
+| `unask` | — | message passing, backwards | asymmetric | user (reversible effect only) |
 | `inherits` | `<-` | lineage predicate | asymmetric | user (irreversible) |
 | `mirrors` | `<->` | bijection | symmetric | system (reversible) |
 | `is` | — | identity | asymmetric | binding |
@@ -89,6 +90,49 @@ Underneath, a birth is still `moop_proto_generate`: tapes seeded from
 the generator's reversible dynamics, deterministic, costing the
 generator nothing irreversible.
 
+## Running backwards: `unask`
+
+`rex unask trick` runs the message `trick` backwards: the last chain
+first, each chain from its right end to its left, every effect inverted.
+It gives back the answer `ask` gave.
+
+```
+dog ask trick is
+    mirrors 5
+    ask maybe
+
+rex ask trick        ; deposits 5, then draws
+rex unask trick      ; returns the draw, then takes the 5 back out
+```
+
+Its derivation:
+
+- **Forced by** causal closure. Every effect a body can feel is a
+  reversible one, so the way back always existed; the language could not
+  say it.
+- **Compounds with** homoiconicity: a taught body is stored chains, so
+  running it backwards is reading the same data from the other end.
+  Nothing is logged. `mirrors` is its own inverse, `maybe` steps the core
+  back, `value` and `inherits` have no effect to undo, and the way back
+  through an `unask` is an `ask`.
+- **Survives the deletion test**: no context says which way a message
+  should run, so the direction needs a word. An innate `back` message is
+  what dissolves instead: `rex unask maybe` already says it.
+
+Rules:
+
+- **Checked whole, then run.** A message that cannot run backwards is
+  refused before anything moves, never left half undone.
+- **Refused:** births (the child would outlive its own birth), operands
+  that must be computed (`ask value mirrors box`; undoing needs the value
+  before the chain that produced it is undone), and C-hosted messages (no
+  chain to read).
+- **It inverts the program, not a history.** `unask` undoes an `ask` when
+  the bodies, names, and teachings involved are as that `ask` left them.
+  With no earlier `ask`, it runs into the past the present state implies,
+  and asking then returns.
+- There is no arrow alias, and `unask` cannot teach.
+
 ## The receiver (decided: no keyword)
 
 There is no `self`/`me` word. Every context has a **receiver**, and a
@@ -149,7 +193,7 @@ is handled entirely by the reader.
 ## Lexical rules
 
 - Words: letters, digits, underscores; must start with a letter or
-  underscore. Keywords (`is`, `ask`, `inherits`, `mirrors`, `a`, `an`)
+  underscore. Keywords (`is`, `ask`, `unask`, `inherits`, `mirrors`, `a`, `an`)
   are matched exactly, so `island`, `asked`, and `answer` stay words.
 - Numbers: decimal digit runs.
 - `<->` is matched before `<-` (longest match).
@@ -161,7 +205,8 @@ is handled entirely by the reader.
 Implemented: `name is chain` (binds; definitions are quiet), teaching
 (`receiver -> message is chain`, deferred body, implicit receiver,
 delegation, override — moop is a working prototype-based OOP language),
-the article (`a dog` births), `x -> maybe` (observes the body), `child
+the article (`a dog` births), `x unask message` (runs it
+backwards), `x -> maybe` (observes the body), `child
 <- parent` (lineage predicate), numbers, and the preopened `world`
 (user-facing root proto, generated at startup through actor → system
 root). Chains associate left: `p -> q -> r` is a pipeline. Dispatch
@@ -193,6 +238,10 @@ back as a value).
   introduces, `is` alone aliases (see above).
 
 ## Open questions
+
+- Running births and computed operands backwards. A birth would have to
+  step the generator back and unmake the child; a computed operand needs
+  proof that the body it was read from is not the one it was written to.
 
 - General invertible functions under `<->` (`celsius <-> fahrenheit`):
   the primitive involutions exist (deposit, exchange); composing them

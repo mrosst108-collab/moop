@@ -143,6 +143,13 @@ static void test_maybe(void)
     check(a[0] == 1 && a[1] == 0 && a[2] == 1 && a[3] == 1 && a[4] == 0 &&
           core.a.head == 0 && core.b.head == 0,
           "maybe's effect on system memory is fully reversible");
+
+    bool drawn[16], same = true;
+    for (int i = 0; i < 16; i++)
+        drawn[i] = moop_maybe(&core);
+    for (int i = 16; i-- > 0;)
+        same = same && moop_unmaybe(&core) == drawn[i];
+    check(same, "unmaybe gives the draws back in reverse order");
 }
 
 static void test_causal_pruning(void)
@@ -369,15 +376,16 @@ static void test_lexer(void)
           "unexpected characters become error tokens");
 
     /* word spellings are the same tokens as the arrows */
-    moop_lexer_init(&lx, "rex inherits dog mirrors box ask maybe");
+    moop_lexer_init(&lx, "rex inherits dog mirrors box ask maybe unask maybe");
     static const MoopTokKind words[] = {
         MOOP_TOK_WORD, MOOP_TOK_INHERIT, MOOP_TOK_WORD, MOOP_TOK_BIJECT,
-        MOOP_TOK_WORD, MOOP_TOK_SEND, MOOP_TOK_WORD, MOOP_TOK_END,
+        MOOP_TOK_WORD, MOOP_TOK_SEND, MOOP_TOK_WORD, MOOP_TOK_UNSEND,
+        MOOP_TOK_WORD, MOOP_TOK_END,
     };
     bool same = true;
     for (size_t i = 0; i < sizeof words / sizeof words[0]; i++)
         same = same && moop_lexer_next(&lx).kind == words[i];
-    check(same, "ask/inherits/mirrors lex as the arrow tokens");
+    check(same, "ask/inherits/mirrors lex as the arrow tokens; unask is its own");
 
     moop_lexer_init(&lx, "asked mirrorsmith");
     t = moop_lexer_next(&lx);

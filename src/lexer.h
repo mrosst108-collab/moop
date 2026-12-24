@@ -7,6 +7,7 @@
  * evidence: words read better than symbols) and an arrow alias (compact
  * notation, same token):
  *   ask       ->   message passing      (asymmetric: left flows right)
+ *   unask          ask, run backwards  (word only: no arrow alias)
  *   inherits  <-   lineage predicate    (asymmetric)
  *   mirrors   <->  bijection            (symmetric: an involution —
  *                                        mirroring twice restores)
@@ -25,6 +26,7 @@ typedef enum {
     MOOP_TOK_WORD,     /* identifier: letters and underscores */
     MOOP_TOK_NUMBER,   /* decimal digits */
     MOOP_TOK_SEND,     /* ->  */
+    MOOP_TOK_UNSEND,   /* unask */
     MOOP_TOK_INHERIT,  /* <-  */
     MOOP_TOK_BIJECT,   /* <-> */
     MOOP_TOK_IS,       /* is  */

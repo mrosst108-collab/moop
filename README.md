@@ -50,7 +50,8 @@ compilers such as GCC 13 — the Makefile detects which one to use).
 The first slice of the language runs. Four relational operators — `->`
 message passing, `<-` lineage, `<->` bijection, `is` naming (see
 [docs/syntax.md](docs/syntax.md)) — whose shapes mirror the machine:
-one-way arrows forget, the two-way arrow is reversible.
+one-way arrows forget, the two-way arrow is reversible. `unask` runs a
+message backwards, restoring what `ask` changed.
 
 ```
 moop> animal is a world

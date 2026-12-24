@@ -104,8 +104,8 @@ static int parse_term(Parser *p)
 
 static bool is_op(MoopTokKind kind)
 {
-    return kind == MOOP_TOK_SEND || kind == MOOP_TOK_INHERIT ||
-           kind == MOOP_TOK_BIJECT;
+    return kind == MOOP_TOK_SEND || kind == MOOP_TOK_UNSEND ||
+           kind == MOOP_TOK_INHERIT || kind == MOOP_TOK_BIJECT;
 }
 
 static int parse_chain(Parser *p)
@@ -121,6 +121,7 @@ static int parse_chain(Parser *p)
         MoopNodeKind kind;
         switch (peek(p).kind) {
         case MOOP_TOK_SEND:    kind = MOOP_NODE_SEND;    break;
+        case MOOP_TOK_UNSEND:  kind = MOOP_NODE_UNSEND;  break;
         case MOOP_TOK_INHERIT: kind = MOOP_NODE_INHERIT; break;
         case MOOP_TOK_BIJECT:  kind = MOOP_NODE_BIJECT;  break;
         default:
