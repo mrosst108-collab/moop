@@ -96,6 +96,10 @@ chain` (the body is stored as a chain — code as data — and runs at each
 send addressed to the receiver — headless chains like `ask maybe` speak to it), delegate up the lineage,
 override in children.
 
+`the` points at a message itself, so a message can exchange two others
+(`the lamp mirrors the next`), and `unask` puts them back: code that
+changes code, reversibly.
+
 `chance` is the noise port: `chance ask maybe` gives a fresh answer,
 `chance unask maybe` gives it back, and `rex is a chance` is born with
 random tapes. `moop --seed 42` replays a run. It is not for secrets.

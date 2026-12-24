@@ -133,6 +133,54 @@ Rules:
   and asking then returns.
 - There is no arrow alias, and `unask` cannot teach.
 
+## Reversible code: `the`
+
+`the lamp` is the receiver's message itself; `ask lamp` is its answer.
+Mirroring one message with another exchanges what the two words mean:
+
+```
+light ask lamp is 1
+light ask next is 2
+light ask tick is
+    the lamp mirrors the next
+    ask lamp
+
+light ask tick       ; 2
+light ask tick       ; 1
+light unask tick     ; 1
+light unask tick     ; 2
+```
+
+Its derivation:
+
+- **Forced by** the pair of axioms. On the tapes, code rewrites code and
+  the rewrite can be undone. In the language, `is` rewrites and forgets.
+  Only an exchange rewrites and loses nothing.
+- **Compounds with** `mirrors`, which keeps its one meaning, and with
+  `unask`, which needs no new rule to undo it.
+- **Survives the deletion test**: `lamp` alone is a name and `ask lamp` is
+  an answer, so pointing at the message needs a form of its own. The
+  articles already divide the work: `a` introduces what is new, `the`
+  points at what is there.
+
+Rules:
+
+- **An object changes only its own code.** `the lamp` is always the
+  receiver's. To change another object, teach it a message that does so,
+  and ask.
+- **Words move, chains stay.** Swapping inherited messages changes what
+  they mean for the receiver, not for the ancestor that was taught them.
+  `is` teaches the word as it now stands.
+- **A running message cannot be swapped**, directly or through others. The
+  way back would start from other chains.
+- **Refused:** messages nobody in the lineage was taught, innate and
+  C-hosted ones, and `the lamp` anywhere but opposite another message.
+- A message that swaps by unasking another cannot itself be unasked: the
+  check reads that part in the wrong order to follow a swap.
+
+This rearranges code a program already has. Writing new code from inside
+a message is still open (see reflection, below).
+
 ## Chance: the noise port
 
 `chance` is a name bound at startup, beside `world`. Noise enters moop
@@ -227,8 +275,8 @@ is handled entirely by the reader.
 ## Lexical rules
 
 - Words: letters, digits, underscores; must start with a letter or
-  underscore. Keywords (`is`, `ask`, `unask`, `inherits`, `mirrors`, `a`, `an`)
-  are matched exactly, so `island`, `asked`, and `answer` stay words.
+  underscore. Keywords (`is`, `ask`, `unask`, `inherits`, `mirrors`, `a`, `an`,
+  `the`) are matched exactly, so `island`, `asked`, and `answer` stay words.
 - Numbers: decimal digit runs.
 - `<->` is matched before `<-` (longest match).
 - A bare `-`, `<`, or any other stray character is a lex error: the
@@ -248,7 +296,8 @@ order: innate (`maybe`, `value`), then taught (walking the lineage),
 then C-hosted tables.
 
 `<->` is implemented for value↔body (XOR deposit) and body↔body
-(exchange); `x -> value` decodes a body. Interpreter bodies carry 8-cell
+(exchange), and message↔message (`the lamp mirrors the next`);
+`x -> value` decodes a body. Interpreter bodies carry 8-cell
 A-loops: values 0..255.
 
 Not implemented, and honestly erroring: number↔number bijections

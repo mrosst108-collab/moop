@@ -52,6 +52,8 @@ MoopToken moop_lexer_next(MoopLexer *lx)
             return make(MOOP_TOK_ARTICLE, s + p, len);
         if (len == 2 && strncmp(s + p, "is", 2) == 0)
             return make(MOOP_TOK_IS, s + p, len);
+        if (len == 3 && strncmp(s + p, "the", 3) == 0)
+            return make(MOOP_TOK_THE, s + p, len);
         if (len == 3 && strncmp(s + p, "ask", 3) == 0)
             return make(MOOP_TOK_SEND, s + p, len);
         if (len == 5 && strncmp(s + p, "unask", 5) == 0)

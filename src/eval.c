@@ -125,11 +125,28 @@ static void reclaim(void)
 
 /* --- context --------------------------------------------------------- */
 
-/* Where a chain is running: whom a headless chain addresses, how deep
- * the sends go, and where to explain a refusal. Each send gets its own
- * copy, so there is nothing to restore afterwards. */
+/* Swaps a CHECK had to make to follow the way back. */
+#define TRIAL_MAX 64
+
 typedef struct {
+    struct {
+        const MoopProto *owner;
+        const MoopNode *a, *b;
+    } swaps[TRIAL_MAX];
+    size_t n;
+} Trial;
+
+/* Where a chain is running: whom a headless chain addresses, which
+ * message it belongs to, how deep the sends go, and where to explain a
+ * refusal. Each send gets its own copy, so there is nothing to restore
+ * afterwards. */
+typedef struct Context {
     MoopValue receiver;
+    const struct Context *outer; /* whoever asked */
+    const MoopNode *msg;         /* what was asked; NULL at the top level */
+    const MoopLore *taught;      /* the chains that answer it */
+    Trial *trial;                /* during a CHECK */
+    bool turned; /* a CHECK inside an unask: the real run goes forward */
     int depth;
     char *err;
     size_t errlen;
@@ -155,8 +172,8 @@ static bool refuse(const Context *cx, const char *why, ...)
 /* --- effects --------------------------------------------------------- */
 
 /* Which way a message runs. CHECK walks the backward path and touches
- * nothing, so a message that cannot run backwards is refused whole,
- * never left half undone. */
+ * nothing (swaps are tried, then put back), so a message that cannot
+ * run backwards is refused whole, never left half undone. */
 typedef enum { FORWARD, CHECK, BACKWARD } Way;
 
 static bool run(const Context *cx, const MoopAst *ast, int idx,
@@ -172,12 +189,16 @@ static bool says(const MoopNode *node, const char *word)
 
 /* Run stored chains, addressed to whoever was asked. */
 static bool run_taught(const Context *cx, const MoopLore *taught,
-                       MoopValue receiver, Way way, MoopValue *out)
+                       MoopValue receiver, const MoopNode *msg, Way way,
+                       MoopValue *out)
 {
     if (cx->depth == 32)
         return refuse(cx, "message recursion too deep");
     Context inner = *cx;
     inner.receiver = receiver;
+    inner.outer = cx;
+    inner.msg = msg;
+    inner.taught = taught;
     inner.depth++;
 
     MoopAst *const *chains = taught->chains;
@@ -225,11 +246,9 @@ static bool send(const Context *cx, MoopValue to, const MoopNode *msg,
         return true;
     }
 
-    for (const MoopProto *p = to.proto; p != NULL; p = p->parent) {
-        const MoopLore *taught = moop_lore_find(p, msg->start, msg->len);
-        if (taught != NULL)
-            return run_taught(cx, taught, to, way, out);
-    }
+    const MoopLore *taught = moop_lore_answer(to.proto, msg->start, msg->len);
+    if (taught != NULL)
+        return run_taught(cx, taught, to, msg, way, out);
 
     if (way != FORWARD) /* a C handler has no chains to read backwards */
         return refuse(cx, "nothing in the lineage can run \"%.*s\" backwards",
@@ -287,6 +306,53 @@ static bool mirror(const Context *cx, MoopValue l, MoopValue r, Way way,
     return true;
 }
 
+static bool is_swap(const MoopAst *ast, const MoopNode *biject)
+{
+    return ast->nodes[biject->left].kind == MOOP_NODE_THE &&
+           ast->nodes[biject->right].kind == MOOP_NODE_THE;
+}
+
+/* Mirror one of the receiver's messages with another. Like every
+ * mirroring it is its own inverse and answers the body. */
+static bool swap(const Context *cx, const MoopNode *a, const MoopNode *b,
+                 Way way, MoopValue *out)
+{
+    const MoopProto *me = cx->receiver.proto;
+    const MoopNode *both[] = { a, b };
+    for (size_t i = 0; i < 2; i++)
+        if (moop_lore_answer(me, both[i]->start, both[i]->len) == NULL)
+            return refuse(cx, "nothing in the lineage was taught \"%.*s\"",
+                          (int)both[i]->len, both[i]->start);
+
+    Trial *trial = way == CHECK ? cx->trial : NULL;
+    if (trial != NULL && cx->turned) /* checked in the wrong order */
+        return refuse(cx, "a swap inside an unask cannot run backwards");
+    if (trial != NULL && trial->n == TRIAL_MAX)
+        return refuse(cx, "too many swaps to run backwards");
+
+    if (!moop_lore_swap(me, a->start, a->len, b->start, b->len))
+        return refuse(cx, "out of memory");
+
+    /* A running message must still be itself when it ends, or the way
+     * back would start from other chains. */
+    for (const Context *c = cx; c->msg != NULL; c = c->outer) {
+        const MoopNode *msg = c->msg;
+        if (moop_lore_answer(c->receiver.proto, msg->start, msg->len) !=
+            c->taught) {
+            moop_lore_swap(me, a->start, a->len, b->start, b->len);
+            return refuse(cx, "\"%.*s\" is still running, so it cannot be "
+                              "swapped", (int)msg->len, msg->start);
+        }
+    }
+    if (trial != NULL) {
+        trial->swaps[trial->n].owner = me;
+        trial->swaps[trial->n].a = a;
+        trial->swaps[trial->n++].b = b;
+    }
+    *out = cx->receiver;
+    return true;
+}
+
 /* --- backwards ------------------------------------------------------- */
 
 /* What an operand denotes, found without running anything. Backwards,
@@ -301,8 +367,13 @@ static bool denote(const Context *cx, const MoopAst *ast, int idx,
     case MOOP_NODE_WORD:
     case MOOP_NODE_NUMBER:
     case MOOP_NODE_RECEIVER:
+    case MOOP_NODE_THE:
         return run(cx, ast, idx, out);
     case MOOP_NODE_BIJECT:
+        if (is_swap(ast, node)) {
+            *out = cx->receiver;
+            return true;
+        }
         return denote(cx, ast, node->left, &l) &&
                denote(cx, ast, node->right, &r) &&
                mirror(cx, l, r, CHECK, out);
@@ -327,8 +398,10 @@ static bool run_back(const Context *cx, const MoopAst *ast, int idx, Way way,
         /* the way back through an unask is an ask */
         Way inner = node->kind == MOOP_NODE_UNSEND && way == BACKWARD
                         ? FORWARD : way;
+        Context at = *cx;
+        at.turned = cx->turned || node->kind == MOOP_NODE_UNSEND;
         return denote(cx, ast, node->left, &l) &&
-               send(cx, l, &ast->nodes[node->right], inner, out) &&
+               send(&at, l, &ast->nodes[node->right], inner, out) &&
                run_back(cx, ast, node->left, way, &led);
     }
     case MOOP_NODE_INHERIT:
@@ -337,6 +410,9 @@ static bool run_back(const Context *cx, const MoopAst *ast, int idx, Way way,
                inherits(cx, l, r, out) &&
                run_back(cx, ast, node->left, way, &led);
     case MOOP_NODE_BIJECT:
+        if (is_swap(ast, node))
+            return swap(cx, &ast->nodes[node->left],
+                        &ast->nodes[node->right], way, out);
         return denote(cx, ast, node->left, &l) &&
                denote(cx, ast, node->right, &r) &&
                mirror(cx, l, r, way, out) &&
@@ -407,6 +483,24 @@ static bool define(const Context *cx, const MoopAst *ast,
     return teach(cx, ast, designator, &chain, 1);
 }
 
+/* Walk the way back without taking it. */
+static bool can_unask(const Context *cx, MoopValue to, const MoopNode *msg)
+{
+    Trial trial = { .n = 0 };
+    Context at = *cx;
+    at.trial = &trial;
+    at.turned = false;
+    MoopValue unused;
+    bool ok = send(&at, to, msg, CHECK, &unused);
+    while (trial.n-- > 0) {
+        const MoopNode *a = trial.swaps[trial.n].a;
+        const MoopNode *b = trial.swaps[trial.n].b;
+        moop_lore_swap(trial.swaps[trial.n].owner,
+                       a->start, a->len, b->start, b->len);
+    }
+    return ok;
+}
+
 static bool run(const Context *cx, const MoopAst *ast, int idx,
                 MoopValue *out)
 {
@@ -414,7 +508,7 @@ static bool run(const Context *cx, const MoopAst *ast, int idx,
     MoopValue l, r;
     switch (node->kind) {
     case MOOP_NODE_WORD: {
-        const MoopLore *named = moop_lore_find(NULL, node->start, node->len);
+        const MoopLore *named = moop_lore_named(node->start, node->len);
         if (named == NULL)
             return refuse(cx, "unknown name '%.*s'",
                           (int)node->len, node->start);
@@ -426,6 +520,10 @@ static bool run(const Context *cx, const MoopAst *ast, int idx,
     case MOOP_NODE_RECEIVER:
         *out = cx->receiver;
         return true;
+    case MOOP_NODE_THE:
+        return refuse(cx, "'the %.*s' is a message, not its answer; "
+                          "it can only mirror another",
+                      (int)node->len, node->start);
     case MOOP_NODE_BIRTH: {
         if (!run(cx, ast, node->left, &l))
             return false;
@@ -446,13 +544,16 @@ static bool run(const Context *cx, const MoopAst *ast, int idx,
                send(cx, l, &ast->nodes[node->right], FORWARD, out);
     case MOOP_NODE_UNSEND:
         return run(cx, ast, node->left, &l) &&
-               send(cx, l, &ast->nodes[node->right], CHECK, out) &&
+               can_unask(cx, l, &ast->nodes[node->right]) &&
                send(cx, l, &ast->nodes[node->right], BACKWARD, out);
     case MOOP_NODE_INHERIT:
         return run(cx, ast, node->left, &l) &&
                run(cx, ast, node->right, &r) &&
                inherits(cx, l, r, out);
     case MOOP_NODE_BIJECT:
+        if (is_swap(ast, node))
+            return swap(cx, &ast->nodes[node->left],
+                        &ast->nodes[node->right], FORWARD, out);
         return run(cx, ast, node->left, &l) &&
                run(cx, ast, node->right, &r) &&
                mirror(cx, l, r, FORWARD, out);

@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.8.0" "$("$BIN" --version)"
+check "--version prints version" "moop 0.9.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
@@ -84,6 +84,23 @@ check "a refused unask changes nothing" "$(moop "${stuck}rex ask value")" "$(moo
 check "computed operands refuse to run backwards" "error: a computed operand cannot run backwards " "$(moop 'dog is a world\nbox is a world\ndog ask copy is ask value mirrors box\ndog unask copy')"
 check "unknown messages refuse to run backwards" 'error: nothing in the lineage can run "dance" backwards ' "$(moop 'world unask dance')"
 check "unask teaches nothing" "error: only names and messages can be defined " "$(moop 'world unask dance is ask maybe')"
+
+# reversible code: `the` points at a message, `mirrors` swaps two
+light='light is a world\nlight ask lamp is 1\nlight ask next is 2\nlight ask tick is\n    the lamp mirrors the next\n    ask lamp\n\n'
+check "a message can change messages" "2 1 2 " "$(moop "${light}light ask tick\nlight ask tick\nlight ask tick")"
+check "unask changes them back" "2 1 1 2 1 " "$(moop "${light}light ask tick\nlight ask tick\nlight unask tick\nlight unask tick\nlight ask lamp")"
+check "swapping inherited messages leaves the parent alone" "2 2 1 " "$(moop "${light}dim is a light\ndim ask tick\ndim ask lamp\nlight ask lamp")"
+check "a parent's swap reaches its children" "2 " "$(moop "${light}dim is a light\nx is light ask tick\ndim ask lamp")"
+check "teaching after a swap teaches the word as it now stands" "7 1 " "$(moop "${light}x is light ask tick\nlight ask lamp is 7\nlight ask lamp\nlight ask next")"
+check "a running message cannot be swapped" 'error: "spin" is still running, so it cannot be swapped 5 ' "$(moop "${light}light ask spin is the spin mirrors the lamp\nlight ask spin\nlight ask other is 5\nlight ask other")"
+check "three swaps make a cycle, and unask walks it back" "2 3 1 3 " "$(moop 'r is a world\nr ask x is 1\nr ask y is 2\nr ask z is 3\nr ask turn is\n    the x mirrors the y\n    the y mirrors the z\n\nk is r ask turn\nr ask x\nk is r ask turn\nr ask x\nk is r ask turn\nr ask x\nk is r unask turn\nr ask x')"
+check "a refused unask puts tried swaps back" "error: a birth cannot run backwards 2 " "$(moop "${light}light ask odd is\n    a world\n    the lamp mirrors the next\n\nk is light ask odd\nlight unask odd\nlight ask lamp")"
+check "a swap inside an unask does not run backwards" "error: a swap inside an unask cannot run backwards 2 " "$(moop "${light}light ask back is unask tick\nk is light ask back\nlight unask back\nlight ask lamp")"
+check "unknown messages do not swap" 'error: nothing in the lineage was taught "lamb" ' "$(moop "${light}light ask no is the lamp mirrors the lamb\nlight ask no")"
+check "innate messages do not swap" 'error: nothing in the lineage was taught "value" ' "$(moop "${light}light ask no is the lamp mirrors the value\nlight ask no")"
+apart="error: 'the lamp' is a message, not its answer; it can only mirror another "
+check "a message is not a value" "$apart$apart" "$(moop 'x is the lamp\n5 mirrors the lamp')"
+check "the needs a name" "error: 'the' points at a message: its name must follow " "$(moop 'the 5')"
 
 # chance: the noise port
 seeded() { printf "$2\nquit\n" | "$BIN" --seed "$1" 2>&1 | sed 's/^\(moop> \|\.\.\.\.> \)*//' | grep -E '^(true|false|[0-9]+|error.*)$' | tr '\n' ' '; }

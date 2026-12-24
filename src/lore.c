@@ -30,6 +30,7 @@ static MoopLore *find_or_add(const MoopProto *owner,
     l->owner = owner;
     l->word = copy;
     l->len = len;
+    l->means = l;
     l->next = lore;
     return lore = l;
 }
@@ -40,10 +41,37 @@ void moop_chains_free(MoopAst **chains, size_t n)
         moop_ast_free(chains[i]);
 }
 
-const MoopLore *moop_lore_find(const MoopProto *owner,
-                               const char *word, size_t len)
+const MoopLore *moop_lore_named(const char *word, size_t len)
 {
-    return find(owner, word, len);
+    return find(NULL, word, len);
+}
+
+const MoopLore *moop_lore_answer(const MoopProto *asked,
+                                 const char *word, size_t len)
+{
+    for (const MoopProto *p = asked; p != NULL; p = p->parent) {
+        const MoopLore *l = find(p, word, len);
+        if (l == NULL)
+            continue;
+        if (l->means->nchains > 0)
+            return l->means;
+        word = l->means->word; /* ask the parent for what it means here */
+        len = l->means->len;
+    }
+    return NULL;
+}
+
+bool moop_lore_swap(const MoopProto *owner, const char *a, size_t alen,
+                    const char *b, size_t blen)
+{
+    MoopLore *x = find_or_add(owner, a, alen);
+    MoopLore *y = find_or_add(owner, b, blen);
+    if (x == NULL || y == NULL)
+        return false;
+    MoopLore *meant = x->means;
+    x->means = y->means;
+    y->means = meant;
+    return true;
 }
 
 bool moop_lore_name(const char *word, size_t len, MoopValue value)
@@ -63,6 +91,7 @@ bool moop_lore_teach(const MoopProto *owner, const char *word, size_t len,
         moop_chains_free(chains, nchains);
         return false;
     }
+    l = l->means;
     moop_chains_free(l->chains, l->nchains);
     memcpy(l->chains, chains, nchains * sizeof *chains);
     l->nchains = nchains;

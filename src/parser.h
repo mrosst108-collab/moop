@@ -9,7 +9,7 @@
  *
  *   statement := chain ["is" [chain]]
  *   chain     := [term] ((-> | unask | <- | <->) term)*   ; associates left
- *   term      := ("a" | "an") term | WORD | NUMBER
+ *   term      := ("a" | "an") term | "the" WORD | WORD | NUMBER
  *
  * `a -> b -> c` is ((a -> b) -> c): a pipeline, reading left to right.
  * The operators also have word spellings (ask, inherits, mirrors) —
@@ -24,6 +24,10 @@
  * is identity (an alias), `rex is a dog` introduces a NEW proto
  * generated from dog. A bare `a dog` is an anonymous birth. There is no
  * creation message.
+ *
+ * The definite article points at what is already there: `the lamp` is the
+ * receiver's message itself, not its answer. It does one thing, which is
+ * to mirror another: `the lamp mirrors the next`.
  *
  * The left side of `is` must be a designator: a bare WORD (naming a
  * value; the right side evaluates now) or `term -> WORD` (teaching a
@@ -40,6 +44,7 @@ typedef enum {
     MOOP_NODE_NUMBER,
     MOOP_NODE_RECEIVER, /* implicit head of a chain that starts with an op */
     MOOP_NODE_BIRTH,    /* a/an: left = the generator term */
+    MOOP_NODE_THE,      /* the: start/len = the message it points at */
     MOOP_NODE_SEND,     /* ->  */
     MOOP_NODE_UNSEND,   /* unask */
     MOOP_NODE_INHERIT,  /* <-  */

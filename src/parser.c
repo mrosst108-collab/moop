@@ -90,6 +90,19 @@ static int parse_term(Parser *p)
             .kind = MOOP_NODE_BIRTH, .left = core, .right = -1,
         });
     }
+    if (t.kind == MOOP_TOK_THE) {
+        advance(p);
+        MoopToken msg = peek(p);
+        if (msg.kind != MOOP_TOK_WORD) {
+            fail(p, "'the' points at a message: its name must follow");
+            return -1;
+        }
+        advance(p);
+        return add_node(p, (MoopNode){
+            .kind = MOOP_NODE_THE,
+            .start = msg.start, .len = msg.len, .left = -1, .right = -1,
+        });
+    }
     if (t.kind == MOOP_TOK_WORD || t.kind == MOOP_TOK_NUMBER) {
         advance(p);
         return add_node(p, (MoopNode){
