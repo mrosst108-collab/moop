@@ -21,29 +21,39 @@
  * generalizes the MAYBE bridge: reversible effect inside, irreversible
  * observation outside. */
 
-typedef struct MoopActor MoopActor;
-
-typedef bool (*MoopHandler)(MoopActor *self);
+/* A handler is given the receiver's body and nothing else, so it cannot
+ * reach the surface it is hosted on, or any lineage. */
+typedef bool (*MoopHandler)(MoopCore *body);
 
 typedef struct {
     const char *name;
     MoopHandler fn;
 } MoopMessage;
 
-struct MoopActor {
-    MoopCore core;          /* the body: reversible, homoiconic */
-    MoopMessage *messages;  /* caller-owned; the hosted surface */
+/* The hosted surface, the same for actors and protos (proto.h). What
+ * differs is only how a miss is treated: an actor stops, a proto asks
+ * its parent. */
+typedef struct {
+    MoopMessage *messages; /* caller-owned */
     size_t hosted;
     size_t capacity;
-};
+} MoopSurface;
+
+/* Host a message. Returns false if the table is full. */
+bool moop_surface_host(MoopSurface *surface, const char *name, MoopHandler fn);
+
+/* The handler hosted here under `name`, or NULL. */
+MoopHandler moop_surface_find(const MoopSurface *surface, const char *name);
+
+typedef struct {
+    MoopCore core;       /* the body: reversible, homoiconic */
+    MoopSurface surface;
+} MoopActor;
 
 void moop_actor_init(MoopActor *actor,
                      bool *cells_a, bool *marks_a, size_t len_a,
                      bool *cells_b, bool *marks_b, size_t len_b,
                      MoopMessage *table, size_t capacity);
-
-/* Host a message. Returns false if the table is full. */
-bool moop_actor_host(MoopActor *actor, const char *name, MoopHandler fn);
 
 /* Send a message. Strictly local lookup (non-hereditary): returns false
  * if the actor does not host `name`; otherwise calls the handler and

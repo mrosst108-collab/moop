@@ -174,7 +174,9 @@ Actors (`src/actor.{h,c}`) are the bridging construct between the layers.
 - **They host irreversible, user-facing messages.** The hosted surface is
   a table of named messages; sending consumes a reply into the forgetful
   user world. Handlers may act on the body only through reversible
-  operations (gates, steps) and observation. Hosting and un-hosting are
+  operations (gates, steps) and observation; they are given the body and
+  nothing else. Protos host on the same table (`MoopSurface`), and differ
+  only in delegating a miss. Hosting and un-hosting are
   themselves irreversible, user-layer acts.
 - The paradox resolves into the layer boundary drawn through each object:
   reversible interior, irreversible interface. Undo the reversible steps

@@ -1,4 +1,3 @@
-#include <string.h>
 #include "bridge.h"
 #include "proto.h"
 
@@ -40,13 +39,11 @@ bool moop_proto_undraw(MoopProto *proto)
 static void proto_init(MoopProto *proto,
                        bool *cells_a, bool *marks_a, size_t len_a,
                        bool *cells_b, bool *marks_b, size_t len_b,
-                       MoopProtoMessage *table, size_t capacity)
+                       MoopMessage *table, size_t capacity)
 {
     moop_core_init(&proto->core, cells_a, marks_a, len_a,
                    cells_b, marks_b, len_b);
-    proto->messages = table;
-    proto->hosted = 0;
-    proto->capacity = capacity;
+    proto->surface = (MoopSurface){ .messages = table, .capacity = capacity };
     proto->noise = NULL;
     proto->reached = false;
 }
@@ -54,7 +51,7 @@ static void proto_init(MoopProto *proto,
 void moop_actor_generate_root(MoopActor *actor, MoopProto *root,
                               bool *cells_a, bool *marks_a, size_t len_a,
                               bool *cells_b, bool *marks_b, size_t len_b,
-                              MoopProtoMessage *table, size_t capacity)
+                              MoopMessage *table, size_t capacity)
 {
     proto_init(root, cells_a, marks_a, len_a, cells_b, marks_b, len_b,
                table, capacity);
@@ -66,7 +63,7 @@ void moop_actor_generate_root(MoopActor *actor, MoopProto *root,
 void moop_proto_generate(MoopProto *generator, MoopProto *child,
                          bool *cells_a, bool *marks_a, size_t len_a,
                          bool *cells_b, bool *marks_b, size_t len_b,
-                         MoopProtoMessage *table, size_t capacity)
+                         MoopMessage *table, size_t capacity)
 {
     proto_init(child, cells_a, marks_a, len_a, cells_b, marks_b, len_b,
                table, capacity);
@@ -82,23 +79,13 @@ void moop_proto_generate(MoopProto *generator, MoopProto *child,
     }
 }
 
-bool moop_proto_host(MoopProto *proto, const char *name, MoopProtoHandler fn)
-{
-    if (proto->hosted == proto->capacity)
-        return false;
-    proto->messages[proto->hosted++] =
-        (MoopProtoMessage){ .name = name, .fn = fn };
-    return true;
-}
-
 bool moop_proto_send(MoopProto *proto, const char *name, bool *reply)
 {
     for (MoopProto *p = proto; p != NULL; p = p->parent) {
-        for (size_t i = 0; i < p->hosted; i++) {
-            if (strcmp(p->messages[i].name, name) == 0) {
-                *reply = p->messages[i].fn(proto); /* self = receiver */
-                return true;
-            }
+        MoopHandler fn = moop_surface_find(&p->surface, name);
+        if (fn != NULL) {
+            *reply = fn(&proto->core); /* the receiver's body, not p's */
+            return true;
         }
     }
     return false;

@@ -197,14 +197,14 @@ static void test_ram(void)
     check(moop_ram_read(&ram, 3) == 0xCD, "ram overwrites (forgets) freely");
 }
 
-static bool msg_maybe(MoopActor *self)
+static bool msg_maybe(MoopCore *body)
 {
-    return moop_maybe(&self->core);
+    return moop_maybe(body);
 }
 
-static bool msg_ping(MoopActor *self)
+static bool msg_ping(MoopCore *body)
 {
-    (void)self;
+    (void)body;
     return true;
 }
 
@@ -222,17 +222,24 @@ static void test_actor(void)
     bool reply = false;
     check(!moop_actor_send(&actor, "ping", &reply),
           "an unhosted message is a miss");
-    check(moop_actor_host(&actor, "ping", msg_ping) &&
+    check(moop_surface_host(&actor.surface, "ping", msg_ping) &&
           moop_actor_send(&actor, "ping", &reply) && reply,
           "a hosted message answers");
 
     check(!moop_actor_send(&actor, "parent", &reply),
           "lookup never delegates: actors are non-hereditary");
 
+    MoopMessage slot[1];
+    MoopSurface small = { .messages = slot, .capacity = 1 };
+    check(moop_surface_host(&small, "ping", msg_ping) &&
+          !moop_surface_host(&small, "pong", msg_ping) &&
+          moop_surface_find(&small, "pong") == NULL,
+          "a full table refuses to host");
+
     /* the body inherits reversibility from the substrate: undo the
      * reversible effects of every observation and the actor's entire
      * state is back — replies were the only irreversible product */
-    moop_actor_host(&actor, "maybe", msg_maybe);
+    moop_surface_host(&actor.surface, "maybe", msg_maybe);
     enum { DRAWS = 9 };
     for (int i = 0; i < DRAWS; i++)
         moop_actor_send(&actor, "maybe", &reply);
@@ -271,11 +278,11 @@ static void test_encoding(void)
           "exchange is self-inverse");
 }
 
-static bool msg_observe(MoopProto *self)
+static bool msg_observe(MoopCore *body)
 {
-    /* answers from the receiver's own body: proves self stays the
-     * receiver even when the handler is found on an ancestor */
-    return self->core.a.cells[0];
+    /* answers from the receiver's own body: proves it is the
+     * receiver's even when the handler is found on an ancestor */
+    return body->a.cells[0];
 }
 
 static void test_proto_generation(void)
@@ -289,7 +296,7 @@ static void test_proto_generation(void)
     bool sa[4], sb[5], msa[4], msb[5];
     bool ua[4], ub[5], mua[4], mub[5];
     bool pa[4], pb[5], mpa[4], mpb[5];
-    MoopProtoMessage stable[2], utable[2], ptable[2];
+    MoopMessage stable[2], utable[2], ptable[2];
     MoopProto sysroot, uroot, proto;
 
     /* actor -> system root -> user root -> proto */
@@ -309,12 +316,12 @@ static void test_proto_generation(void)
 
     /* delegation is hereditary among user protos, self = receiver */
     bool reply = false;
-    moop_proto_host(&uroot, "observe", msg_observe);
+    moop_surface_host(&uroot.surface, "observe", msg_observe);
     check(moop_proto_send(&proto, "observe", &reply) && reply == pa[0],
           "lookup delegates to the parent; self stays the receiver");
 
     /* ...but never crosses the layer boundary */
-    moop_proto_host(&sysroot, "system", msg_observe);
+    moop_surface_host(&sysroot.surface, "system", msg_observe);
     check(!moop_proto_send(&uroot, "system", &reply),
           "delegation never crosses into the system-facing root");
 

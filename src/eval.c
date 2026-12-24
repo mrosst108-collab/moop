@@ -20,7 +20,7 @@ typedef struct Body {
     struct Body *next; /* all born bodies, for reclaiming */
     bool a[LEN_A], marks_a[LEN_A];
     bool b[LEN_B], marks_b[LEN_B];
-    MoopProtoMessage table[TABLE_CAP];
+    MoopMessage table[TABLE_CAP];
 } Body;
 
 static void birth(MoopProto *generator, Body *child)

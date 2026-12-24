@@ -38,18 +38,9 @@ typedef enum {
 
 typedef struct MoopProto MoopProto;
 
-typedef bool (*MoopProtoHandler)(MoopProto *self);
-
-typedef struct {
-    const char *name;
-    MoopProtoHandler fn;
-} MoopProtoMessage;
-
 struct MoopProto {
     MoopCore core;              /* the body: reversible, homoiconic */
-    MoopProtoMessage *messages; /* caller-owned; the hosted surface */
-    size_t hosted;
-    size_t capacity;
+    MoopSurface surface;        /* C-hosted messages (actor.h) */
     MoopProto *parent;          /* delegation; NULL at either root */
     MoopFacing facing;
     MoopNoise *noise;           /* NULL, or this is a noise port */
@@ -74,7 +65,7 @@ bool moop_proto_undraw(MoopProto *proto);
 void moop_actor_generate_root(MoopActor *actor, MoopProto *root,
                               bool *cells_a, bool *marks_a, size_t len_a,
                               bool *cells_b, bool *marks_b, size_t len_b,
-                              MoopProtoMessage *table, size_t capacity);
+                              MoopMessage *table, size_t capacity);
 
 /* A proto generates a proto. A system-facing generator yields a
  * user-facing ROOT (parent NULL — delegation cannot cross the layer
@@ -83,13 +74,10 @@ void moop_actor_generate_root(MoopActor *actor, MoopProto *root,
 void moop_proto_generate(MoopProto *generator, MoopProto *child,
                          bool *cells_a, bool *marks_a, size_t len_a,
                          bool *cells_b, bool *marks_b, size_t len_b,
-                         MoopProtoMessage *table, size_t capacity);
-
-/* Host a message. Returns false if the table is full. */
-bool moop_proto_host(MoopProto *proto, const char *name, MoopProtoHandler fn);
+                         MoopMessage *table, size_t capacity);
 
 /* Send a message. Lookup delegates up the parent chain (hereditary),
- * but the handler always runs with the original receiver as self.
+ * but the handler is always given the original receiver's body.
  * Returns false if no proto in the chain hosts `name`. */
 bool moop_proto_send(MoopProto *proto, const char *name, bool *reply);
 
