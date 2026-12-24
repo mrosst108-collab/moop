@@ -1,0 +1,41 @@
+#ifndef MOOP_LORE_H
+#define MOOP_LORE_H
+
+#include "eval.h"
+
+/* Everything a program has said with `is`. One table, because `is` has
+ * one meaning (the left now denotes the right) and two designators:
+ *
+ *   name is chain              owner NULL; denotes a value
+ *   receiver ask word is chain owner = receiver; denotes stored chains
+ *
+ * The user layer is homoiconic in its own medium: a taught body is the
+ * same data the parser produced, kept in RAM and run at each send.
+ * Bodies change by reversible effects on tapes; lore changes only by
+ * `is`. The two are coupled at each send, never merged. */
+
+#define MOOP_BODY_MAX 16
+
+typedef struct MoopLore {
+    struct MoopLore *next;
+    const MoopProto *owner;
+    char *word;
+    size_t len;
+    MoopValue value;
+    MoopAst *chains[MOOP_BODY_MAX]; /* owned */
+    size_t nchains;
+} MoopLore;
+
+/* NULL if nothing was said. */
+const MoopLore *moop_lore_find(const MoopProto *owner,
+                               const char *word, size_t len);
+
+/* Saying a thing again replaces it. Both return false only when memory
+ * runs out; moop_lore_teach takes ownership of the chains either way. */
+bool moop_lore_name(const char *word, size_t len, MoopValue value);
+bool moop_lore_teach(const MoopProto *owner, const char *word, size_t len,
+                     MoopAst **chains, size_t nchains);
+
+void moop_chains_free(MoopAst **chains, size_t n);
+
+#endif

@@ -1,10 +1,14 @@
 #include <limits.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "encode.h"
 #include "eval.h"
 #include "logic.h"
+#include "lore.h"
+
+/* --- bodies ---------------------------------------------------------- */
 
 /* Loop lengths for interpreter-made protos: coprime, so an epoch
  * covers every alignment. 8 cells on loop A = values 0..255. */
@@ -12,323 +16,245 @@
 #define LEN_B 13
 #define TABLE_CAP 4
 
-/* --- the world ------------------------------------------------------- */
-
-static MoopActor the_actor;
-static bool actor_a[5] = {1, 0, 1, 1, 0};
-static bool actor_b[7] = {0, 1, 1, 0, 1, 0, 1};
-static bool actor_ma[5], actor_mb[7];
-static MoopMessage actor_table[2];
-
-static MoopProto sysroot;
-static bool sys_a[LEN_A], sys_ma[LEN_A], sys_b[LEN_B], sys_mb[LEN_B];
-static MoopProtoMessage sys_table[TABLE_CAP];
-
-static MoopProto world;
-static bool world_a[LEN_A], world_ma[LEN_A], world_b[LEN_B], world_mb[LEN_B];
-static MoopProtoMessage world_table[TABLE_CAP];
-
-/* --- the environment: names are the mutable user-layer handle -------- */
-
+/* A proto together with the tapes and table it runs on. */
 typedef struct {
-    char *name;
-    MoopValue value;
-} Binding;
+    MoopProto proto;
+    bool a[LEN_A], marks_a[LEN_A];
+    bool b[LEN_B], marks_b[LEN_B];
+    MoopProtoMessage table[TABLE_CAP];
+} Body;
 
-#define ENV_MAX 64
-static Binding env[ENV_MAX];
-static size_t env_n;
-
-static Binding *env_find(const char *name, size_t len)
+static void birth(MoopProto *generator, Body *child)
 {
-    for (size_t i = 0; i < env_n; i++)
-        if (strlen(env[i].name) == len && memcmp(env[i].name, name, len) == 0)
-            return &env[i];
-    return NULL;
+    moop_proto_generate(generator, &child->proto,
+                        child->a, child->marks_a, LEN_A,
+                        child->b, child->marks_b, LEN_B,
+                        child->table, TABLE_CAP);
 }
 
-static bool env_bind(const char *name, size_t len, MoopValue value)
+static Body world;
+
+static MoopValue a_proto(MoopProto *proto)
 {
-    Binding *b = env_find(name, len);
-    if (b == NULL) {
-        if (env_n == ENV_MAX)
-            return false;
-        char *copy = malloc(len + 1);
-        if (copy == NULL)
-            return false;
-        memcpy(copy, name, len);
-        copy[len] = '\0';
-        b = &env[env_n++];
-        b->name = copy;
-    }
-    b->value = value;
-    return true;
+    return (MoopValue){ .kind = MOOP_VAL_PROTO, .proto = proto };
 }
 
-/* --- teachings: user-defined messages, stored as chains --------------
- * The user layer is homoiconic in its own medium: a message body is the
- * same data the parser produced, kept in RAM, evaluated at each send.
- * A body is a sequence of chains (one per indented line, or a single
- * inline chain); the last chain's value answers. Nothing user-facing
- * lives on the tapes. */
-
-#define BODY_MAX 16
-
-typedef struct {
-    MoopProto *owner;
-    char *name;
-    MoopAst *bodies[BODY_MAX];  /* owned deep copies */
-    size_t nbodies;
-} Teaching;
-
-#define TEACHINGS_MAX 128
-static Teaching teachings[TEACHINGS_MAX];
-static size_t teachings_n;
-
-static void free_bodies(MoopAst **bodies, size_t n)
+static MoopValue a_number(long number)
 {
-    for (size_t i = 0; i < n; i++)
-        moop_ast_free(bodies[i]);
+    return (MoopValue){ .kind = MOOP_VAL_NUMBER, .number = number };
 }
 
-static Teaching *find_teaching(const MoopProto *owner,
-                               const char *name, size_t len)
+static MoopValue a_truth(bool truth)
 {
-    for (size_t i = 0; i < teachings_n; i++)
-        if (teachings[i].owner == owner &&
-            strlen(teachings[i].name) == len &&
-            memcmp(teachings[i].name, name, len) == 0)
-            return &teachings[i];
-    return NULL;
+    return (MoopValue){ .kind = MOOP_VAL_BOOL, .truth = truth };
 }
 
-/* Whoever a headless chain addresses. Taught bodies set it to the
- * object that was asked; between sends it is the world — the top level
- * is a body whose receiver is the world. */
-static MoopValue current_receiver;
-
+/* actor -> system root -> world */
 void moop_eval_init(void)
 {
     static bool done = false;
+    static MoopActor actor;
+    static bool a[5] = {1, 0, 1, 1, 0}, marks_a[5];
+    static bool b[7] = {0, 1, 1, 0, 1, 0, 1}, marks_b[7];
+    static MoopMessage table[2];
+    static Body root;
     if (done)
         return;
     done = true;
-    moop_actor_init(&the_actor, actor_a, actor_ma, 5, actor_b, actor_mb, 7,
-                    actor_table, 2);
-    moop_actor_generate_root(&the_actor, &sysroot,
-                             sys_a, sys_ma, LEN_A, sys_b, sys_mb, LEN_B,
-                             sys_table, TABLE_CAP);
-    moop_proto_generate(&sysroot, &world,
-                        world_a, world_ma, LEN_A, world_b, world_mb, LEN_B,
-                        world_table, TABLE_CAP);
-    MoopValue w = { .kind = MOOP_VAL_PROTO, .proto = &world };
-    env_bind("world", 5, w);
-    current_receiver = w;
+    moop_actor_init(&actor, a, marks_a, 5, b, marks_b, 7, table, 2);
+    moop_actor_generate_root(&actor, &root.proto,
+                             root.a, root.marks_a, LEN_A,
+                             root.b, root.marks_b, LEN_B,
+                             root.table, TABLE_CAP);
+    birth(&root.proto, &world);
+    moop_lore_name("world", 5, a_proto(&world.proto));
 }
 
-/* --- evaluation ------------------------------------------------------ */
+/* --- context --------------------------------------------------------- */
 
-static MoopProto *birth_proto(MoopProto *generator)
+/* Where a chain is running: whom a headless chain addresses, how deep
+ * the sends go, and where to explain a refusal. Each send gets its own
+ * copy, so there is nothing to restore afterwards. */
+typedef struct {
+    MoopValue receiver;
+    int depth;
+    char *err;
+    size_t errlen;
+} Context;
+
+/* The top level is a body whose receiver is the world. */
+static Context top_level(char *err, size_t errlen)
 {
-    MoopProto *p = malloc(sizeof *p);
-    bool *ca = malloc(LEN_A * sizeof *ca);
-    bool *ma = malloc(LEN_A * sizeof *ma);
-    bool *cb = malloc(LEN_B * sizeof *cb);
-    bool *mb = malloc(LEN_B * sizeof *mb);
-    MoopProtoMessage *table = malloc(TABLE_CAP * sizeof *table);
-    if (!p || !ca || !ma || !cb || !mb || !table) {
-        free(p); free(ca); free(ma); free(cb); free(mb); free(table);
-        return NULL;
-    }
-    moop_proto_generate(generator, p, ca, ma, LEN_A, cb, mb, LEN_B,
-                        table, TABLE_CAP);
-    return p;
+    return (Context){ .receiver = a_proto(&world.proto),
+                      .err = err, .errlen = errlen };
 }
 
-static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
-                      char *err, size_t errlen);
+[[gnu::format(printf, 2, 3)]]
+static bool refuse(const Context *cx, const char *why, ...)
+{
+    va_list args;
+    va_start(args, why);
+    vsnprintf(cx->err, cx->errlen, why, args);
+    va_end(args);
+    return false;
+}
+
+/* --- effects --------------------------------------------------------- */
 
 /* Which way a message runs. CHECK walks the backward path and touches
  * nothing, so a message that cannot run backwards is refused whole,
  * never left half undone. */
 typedef enum { FORWARD, CHECK, BACKWARD } Way;
 
-static bool run_back(const MoopAst *ast, int idx, Way way, MoopValue *out,
-                     char *err, size_t errlen);
+static bool run(const Context *cx, const MoopAst *ast, int idx,
+                MoopValue *out);
+static bool run_back(const Context *cx, const MoopAst *ast, int idx, Way way,
+                     MoopValue *out);
 
-static bool is_innate(const MoopNode *msg)
+static bool says(const MoopNode *node, const char *word)
 {
-    return (msg->len == 5 && memcmp(msg->start, "maybe", 5) == 0) ||
-           (msg->len == 5 && memcmp(msg->start, "value", 5) == 0);
+    return node->len == strlen(word) &&
+           memcmp(node->start, word, node->len) == 0;
 }
 
-/* Run a taught body addressed to the receiver: headless chains inside
- * it resolve to the object that was asked, then the outer receiver is
- * restored. */
-static int send_depth;
-
-static bool eval_teaching(const Teaching *t, MoopValue receiver, Way way,
-                          MoopValue *out, char *err, size_t errlen)
+/* Run stored chains, addressed to whoever was asked. */
+static bool run_taught(const Context *cx, const MoopLore *taught,
+                       MoopValue receiver, Way way, MoopValue *out)
 {
-    if (send_depth == 32) {
-        snprintf(err, errlen, "message recursion too deep");
-        return false;
-    }
+    if (cx->depth == 32)
+        return refuse(cx, "message recursion too deep");
+    Context inner = *cx;
+    inner.receiver = receiver;
+    inner.depth++;
 
-    MoopValue saved = current_receiver;
-    current_receiver = receiver;
-    send_depth++;
-    bool ok = true;
+    MoopAst *const *chains = taught->chains;
+    size_t n = taught->nchains;
     if (way == FORWARD) {
-        for (size_t i = 0; ok && i < t->nbodies; i++)
-            ok = eval_node(t->bodies[i], t->bodies[i]->root, out, err, errlen);
-    } else {
-        /* the last chain answered, so its answer is the one given back */
-        MoopValue earlier;
-        for (size_t i = t->nbodies; ok && i-- > 0;)
-            ok = run_back(t->bodies[i], t->bodies[i]->root, way,
-                          i == t->nbodies - 1 ? out : &earlier, err, errlen);
+        for (size_t i = 0; i < n; i++)
+            if (!run(&inner, chains[i], chains[i]->root, out))
+                return false;
+        return true;
     }
-    send_depth--;
-    current_receiver = saved;
-    return ok;
+    /* the last chain answered, so its answer is the one given back */
+    MoopValue earlier;
+    for (size_t i = n; i-- > 0;)
+        if (!run_back(&inner, chains[i], chains[i]->root, way,
+                      i == n - 1 ? out : &earlier))
+            return false;
+    return true;
 }
 
-static bool send(MoopValue recv, const MoopNode *msg, Way way,
-                 MoopValue *out, char *err, size_t errlen)
+/* Dispatch: innate, then taught (delegating), then C-hosted. */
+static bool send(const Context *cx, MoopValue to, const MoopNode *msg,
+                 Way way, MoopValue *out)
 {
-    if (msg->kind != MOOP_NODE_WORD) {
-        snprintf(err, errlen, "a message must be a name");
-        return false;
-    }
-    if (recv.kind != MOOP_VAL_PROTO) {
-        snprintf(err, errlen, "only protos host messages (yet)");
-        return false;
-    }
+    if (msg->kind != MOOP_NODE_WORD)
+        return refuse(cx, "a message must be a name");
+    if (to.kind != MOOP_VAL_PROTO)
+        return refuse(cx, "only protos host messages (yet)");
+    MoopCore *core = &to.proto->core;
 
-    /* dispatch: innate, then taught (delegating), then C-hosted */
-    if (msg->len == 5 && memcmp(msg->start, "maybe", 5) == 0) {
-        *out = (MoopValue){ .kind = MOOP_VAL_BOOL };
-        if (way == FORWARD)
-            out->truth = moop_maybe(&recv.proto->core);
-        else if (way == BACKWARD)
-            out->truth = moop_unmaybe(&recv.proto->core);
+    if (says(msg, "maybe")) {
+        *out = a_truth(way == FORWARD    ? moop_maybe(core)
+                       : way == BACKWARD ? moop_unmaybe(core)
+                                         : false);
         return true;
     }
-    if (msg->len == 5 && memcmp(msg->start, "value", 5) == 0) {
-        *out = (MoopValue){ .kind = MOOP_VAL_NUMBER,
-                            .number = (long)moop_decode(&recv.proto->core) };
+    if (says(msg, "value")) {
+        *out = a_number((long)moop_decode(core));
         return true;
     }
 
-    for (MoopProto *p = recv.proto; p != NULL; p = p->parent) {
-        const Teaching *t = find_teaching(p, msg->start, msg->len);
-        if (t != NULL)
-            return eval_teaching(t, recv, way, out, err, errlen);
+    for (const MoopProto *p = to.proto; p != NULL; p = p->parent) {
+        const MoopLore *taught = moop_lore_find(p, msg->start, msg->len);
+        if (taught != NULL)
+            return run_taught(cx, taught, to, way, out);
     }
 
-    if (way != FORWARD) {
-        /* a C handler is opaque: there is no chain to read backwards */
-        snprintf(err, errlen, "nothing in the lineage can run \"%.*s\" "
-                 "backwards", (int)msg->len, msg->start);
-        return false;
-    }
+    if (way != FORWARD) /* a C handler has no chains to read backwards */
+        return refuse(cx, "nothing in the lineage can run \"%.*s\" backwards",
+                      (int)msg->len, msg->start);
 
     char name[64];
-    if (msg->len >= sizeof name) {
-        snprintf(err, errlen, "message name too long");
-        return false;
-    }
+    if (msg->len >= sizeof name)
+        return refuse(cx, "message name too long");
     memcpy(name, msg->start, msg->len);
     name[msg->len] = '\0';
     bool reply;
-    if (moop_proto_send(recv.proto, name, &reply)) {
-        *out = (MoopValue){ .kind = MOOP_VAL_BOOL, .truth = reply };
-        return true;
-    }
-    snprintf(err, errlen, "nothing in the lineage hosts \"%s\"", name);
-    return false;
+    if (!moop_proto_send(to.proto, name, &reply))
+        return refuse(cx, "nothing in the lineage hosts \"%s\"", name);
+    *out = a_truth(reply);
+    return true;
 }
 
-static bool inherits(MoopValue child, MoopValue parent, MoopValue *out,
-                     char *err, size_t errlen)
+static bool inherits(const Context *cx, MoopValue child, MoopValue parent,
+                     MoopValue *out)
 {
-    if (child.kind != MOOP_VAL_PROTO || parent.kind != MOOP_VAL_PROTO) {
-        snprintf(err, errlen, "inheritance relates protos");
-        return false;
-    }
-    *out = (MoopValue){ .kind = MOOP_VAL_BOOL,
-                        .truth = child.proto->parent == parent.proto };
+    if (child.kind != MOOP_VAL_PROTO || parent.kind != MOOP_VAL_PROTO)
+        return refuse(cx, "inheritance relates protos");
+    *out = a_truth(child.proto->parent == parent.proto);
     return true;
 }
 
 /* An involution, so running it backwards is running it: CHECK only
- * withholds the effect. */
-static bool mirror(MoopValue l, MoopValue r, Way way, MoopValue *out,
-                   char *err, size_t errlen)
+ * withholds the effect. Answers the (left) body, so pipelines continue. */
+static bool mirror(const Context *cx, MoopValue l, MoopValue r, Way way,
+                   MoopValue *out)
 {
     if (l.kind == MOOP_VAL_PROTO && r.kind == MOOP_VAL_PROTO) {
         if (way != CHECK)
             moop_exchange(&l.proto->core, &r.proto->core);
-        *out = l; /* the left body, so pipelines continue */
+        *out = l;
         return true;
     }
-    MoopValue *num = NULL, *body = NULL;
-    if (l.kind == MOOP_VAL_NUMBER && r.kind == MOOP_VAL_PROTO) {
-        num = &l; body = &r;
-    } else if (l.kind == MOOP_VAL_PROTO && r.kind == MOOP_VAL_NUMBER) {
-        num = &r; body = &l;
-    }
-    if (num != NULL) {
-        unsigned long max = moop_encode_max(&body->proto->core);
-        if (num->number < 0 || (unsigned long)num->number > max) {
-            snprintf(err, errlen,
-                     "an %zu-cell loop carries at most %lu",
-                     body->proto->core.a.len, max);
-            return false;
-        }
-        if (way != CHECK)
-            moop_encode_xor(&body->proto->core, (unsigned long)num->number);
-        *out = *body;
-        return true;
-    }
-    snprintf(err, errlen,
-             "a bijection relates a value and a body, or two bodies");
-    return false;
+
+    MoopValue body = l.kind == MOOP_VAL_PROTO ? l : r;
+    MoopValue num = l.kind == MOOP_VAL_PROTO ? r : l;
+    if (body.kind != MOOP_VAL_PROTO || num.kind != MOOP_VAL_NUMBER)
+        return refuse(cx,
+                      "a bijection relates a value and a body, or two bodies");
+    MoopCore *core = &body.proto->core;
+    unsigned long max = moop_encode_max(core);
+    if (num.number < 0 || (unsigned long)num.number > max)
+        return refuse(cx, "an %zu-cell loop carries at most %lu",
+                      core->a.len, max);
+    if (way != CHECK)
+        moop_encode_xor(core, (unsigned long)num.number);
+    *out = body;
+    return true;
 }
+
+/* --- backwards ------------------------------------------------------- */
 
 /* What an operand denotes, found without running anything. Backwards,
  * an effect must know its operands before the chain that led to them is
  * undone, so an operand that has to be computed is refused, not guessed. */
-static bool denote(const MoopAst *ast, int idx, MoopValue *out,
-                   char *err, size_t errlen)
+static bool denote(const Context *cx, const MoopAst *ast, int idx,
+                   MoopValue *out)
 {
     const MoopNode *node = &ast->nodes[idx];
+    MoopValue l, r;
     switch (node->kind) {
     case MOOP_NODE_WORD:
     case MOOP_NODE_NUMBER:
     case MOOP_NODE_RECEIVER:
-        return eval_node(ast, idx, out, err, errlen);
-    case MOOP_NODE_BIJECT: {
-        MoopValue l, r;
-        return denote(ast, node->left, &l, err, errlen) &&
-               denote(ast, node->right, &r, err, errlen) &&
-               mirror(l, r, CHECK, out, err, errlen);
-    }
+        return run(cx, ast, idx, out);
+    case MOOP_NODE_BIJECT:
+        return denote(cx, ast, node->left, &l) &&
+               denote(cx, ast, node->right, &r) &&
+               mirror(cx, l, r, CHECK, out);
     case MOOP_NODE_BIRTH:
-        snprintf(err, errlen, "a birth cannot run backwards");
-        return false;
+        return refuse(cx, "a birth cannot run backwards");
     default:
-        snprintf(err, errlen, "a computed operand cannot run backwards");
-        return false;
+        return refuse(cx, "a computed operand cannot run backwards");
     }
 }
 
 /* Undo a chain: the outermost effect happened last, so it goes first,
  * then whatever led to its left operand (right operands are terms, and
  * have no effects). Answers what the chain answered. */
-static bool run_back(const MoopAst *ast, int idx, Way way, MoopValue *out,
-                     char *err, size_t errlen)
+static bool run_back(const Context *cx, const MoopAst *ast, int idx, Way way,
+                     MoopValue *out)
 {
     const MoopNode *node = &ast->nodes[idx];
     MoopValue l, r, led;
@@ -338,217 +264,162 @@ static bool run_back(const MoopAst *ast, int idx, Way way, MoopValue *out,
         /* the way back through an unask is an ask */
         Way inner = node->kind == MOOP_NODE_UNSEND && way == BACKWARD
                         ? FORWARD : way;
-        return denote(ast, node->left, &l, err, errlen) &&
-               send(l, &ast->nodes[node->right], inner, out, err, errlen) &&
-               run_back(ast, node->left, way, &led, err, errlen);
+        return denote(cx, ast, node->left, &l) &&
+               send(cx, l, &ast->nodes[node->right], inner, out) &&
+               run_back(cx, ast, node->left, way, &led);
     }
     case MOOP_NODE_INHERIT:
-        return denote(ast, node->left, &l, err, errlen) &&
-               denote(ast, node->right, &r, err, errlen) &&
-               inherits(l, r, out, err, errlen) &&
-               run_back(ast, node->left, way, &led, err, errlen);
+        return denote(cx, ast, node->left, &l) &&
+               denote(cx, ast, node->right, &r) &&
+               inherits(cx, l, r, out) &&
+               run_back(cx, ast, node->left, way, &led);
     case MOOP_NODE_BIJECT:
-        return denote(ast, node->left, &l, err, errlen) &&
-               denote(ast, node->right, &r, err, errlen) &&
-               mirror(l, r, way, out, err, errlen) &&
-               run_back(ast, node->left, way, &led, err, errlen);
+        return denote(cx, ast, node->left, &l) &&
+               denote(cx, ast, node->right, &r) &&
+               mirror(cx, l, r, way, out) &&
+               run_back(cx, ast, node->left, way, &led);
     default:
-        return denote(ast, idx, out, err, errlen); /* a term: no effect */
+        return denote(cx, ast, idx, out); /* a term: no effect */
     }
 }
 
-/* Store a teaching, taking ownership of the bodies (freed on failure). */
-static bool teach_store(MoopProto *owner, const MoopNode *msg,
-                        MoopAst **bodies, size_t nbodies,
-                        char *err, size_t errlen)
-{
-    if (is_innate(msg)) {
-        free_bodies(bodies, nbodies);
-        snprintf(err, errlen, "%.*s is innate", (int)msg->len, msg->start);
-        return false;
-    }
+/* --- forwards -------------------------------------------------------- */
 
-    Teaching *t = find_teaching(owner, msg->start, msg->len);
-    if (t != NULL) {
-        free_bodies(t->bodies, t->nbodies); /* re-teaching replaces */
-    } else {
-        char *name = malloc(msg->len + 1);
-        if (teachings_n == TEACHINGS_MAX || name == NULL) {
-            free(name);
-            free_bodies(bodies, nbodies);
-            snprintf(err, errlen, "too many teachings");
-            return false;
-        }
-        memcpy(name, msg->start, msg->len);
-        name[msg->len] = '\0';
-        t = &teachings[teachings_n++];
-        t->owner = owner;
-        t->name = name;
+static bool read_number(const Context *cx, const MoopNode *node,
+                        MoopValue *out)
+{
+    /* refused, never clamped: a number that does not fit is an error */
+    long number = 0;
+    for (size_t i = 0; i < node->len; i++) {
+        int digit = node->start[i] - '0';
+        if (number > (LONG_MAX - digit) / 10)
+            return refuse(cx, "numbers go up to %ld", LONG_MAX);
+        number = number * 10 + digit;
     }
-    memcpy(t->bodies, bodies, nbodies * sizeof *bodies);
-    t->nbodies = nbodies;
+    *out = a_number(number);
     return true;
 }
 
-static bool eval_teach(const MoopAst *ast, const MoopNode *designator,
-                       int bodyidx, MoopValue *out, char *err, size_t errlen)
+/* The two things `is` can say: a word names a value, or a proto answers
+ * a message. Teaching takes ownership of the chains. */
+static bool name(const Context *cx, const MoopNode *word, MoopValue value)
 {
-    MoopValue recv;
-    if (!eval_node(ast, designator->left, &recv, err, errlen))
-        return false;
-    if (recv.kind != MOOP_VAL_PROTO) {
-        snprintf(err, errlen, "only protos host messages");
-        return false;
-    }
-
-    MoopAst *body = moop_ast_clone(ast);
-    if (body == NULL) {
-        snprintf(err, errlen, "out of memory");
-        return false;
-    }
-    body->root = bodyidx; /* the stored chain, not the whole definition */
-
-    if (!teach_store(recv.proto, &ast->nodes[designator->right],
-                     &body, 1, err, errlen))
-        return false;
-    *out = (MoopValue){ .kind = MOOP_VAL_BOOL, .truth = true };
-    return true;
+    return moop_lore_name(word->start, word->len, value) ||
+           refuse(cx, "out of memory");
 }
 
-static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
-                      char *err, size_t errlen)
+static bool teach(const Context *cx, const MoopAst *ast,
+                  const MoopNode *designator, MoopAst **chains, size_t n)
+{
+    const MoopNode *msg = &ast->nodes[designator->right];
+    MoopValue owner;
+    bool ok = run(cx, ast, designator->left, &owner);
+    if (ok && owner.kind != MOOP_VAL_PROTO)
+        ok = refuse(cx, "only protos host messages");
+    if (ok && (says(msg, "maybe") || says(msg, "value")))
+        ok = refuse(cx, "%.*s is innate", (int)msg->len, msg->start);
+    if (!ok) {
+        moop_chains_free(chains, n);
+        return false;
+    }
+    return moop_lore_teach(owner.proto, msg->start, msg->len, chains, n) ||
+           refuse(cx, "out of memory");
+}
+
+static bool define(const Context *cx, const MoopAst *ast,
+                   const MoopNode *is, MoopValue *out)
+{
+    if (is->right == -1) /* the reader hands blocks to moop_eval_block */
+        return refuse(cx, "the definition body is missing");
+
+    const MoopNode *designator = &ast->nodes[is->left];
+    if (designator->kind != MOOP_NODE_SEND)
+        return run(cx, ast, is->right, out) && name(cx, designator, *out);
+
+    MoopAst *chain = moop_ast_clone(ast);
+    if (chain == NULL)
+        return refuse(cx, "out of memory");
+    chain->root = is->right; /* the stored chain, not the whole definition */
+    *out = a_truth(true);
+    return teach(cx, ast, designator, &chain, 1);
+}
+
+static bool run(const Context *cx, const MoopAst *ast, int idx,
+                MoopValue *out)
 {
     const MoopNode *node = &ast->nodes[idx];
+    MoopValue l, r;
     switch (node->kind) {
     case MOOP_NODE_WORD: {
-        Binding *b = env_find(node->start, node->len);
-        if (b == NULL) {
-            snprintf(err, errlen, "unknown name '%.*s'",
-                     (int)node->len, node->start);
-            return false;
-        }
-        *out = b->value;
+        const MoopLore *named = moop_lore_find(NULL, node->start, node->len);
+        if (named == NULL)
+            return refuse(cx, "unknown name '%.*s'",
+                          (int)node->len, node->start);
+        *out = named->value;
         return true;
     }
+    case MOOP_NODE_NUMBER:
+        return read_number(cx, node, out);
     case MOOP_NODE_RECEIVER:
-        *out = current_receiver;
+        *out = cx->receiver;
         return true;
     case MOOP_NODE_BIRTH: {
-        MoopValue from;
-        if (!eval_node(ast, node->left, &from, err, errlen))
+        if (!run(cx, ast, node->left, &l))
             return false;
-        if (from.kind != MOOP_VAL_PROTO) {
-            snprintf(err, errlen, "births come from protos");
-            return false;
-        }
-        MoopProto *child = birth_proto(from.proto);
-        if (child == NULL) {
-            snprintf(err, errlen, "out of memory");
-            return false;
-        }
-        *out = (MoopValue){ .kind = MOOP_VAL_PROTO, .proto = child };
-        return true;
-    }
-    case MOOP_NODE_NUMBER: {
-        /* refused, never clamped: a number that does not fit is an error */
-        long number = 0;
-        for (size_t i = 0; i < node->len; i++) {
-            int digit = node->start[i] - '0';
-            if (number > (LONG_MAX - digit) / 10) {
-                snprintf(err, errlen, "numbers go up to %ld", LONG_MAX);
-                return false;
-            }
-            number = number * 10 + digit;
-        }
-        *out = (MoopValue){ .kind = MOOP_VAL_NUMBER, .number = number };
+        if (l.kind != MOOP_VAL_PROTO)
+            return refuse(cx, "births come from protos");
+        Body *child = malloc(sizeof *child);
+        if (child == NULL)
+            return refuse(cx, "out of memory");
+        birth(l.proto, child);
+        *out = a_proto(&child->proto);
         return true;
     }
     case MOOP_NODE_SEND:
-    case MOOP_NODE_UNSEND: {
-        const MoopNode *msg = &ast->nodes[node->right];
-        MoopValue recv;
-        if (!eval_node(ast, node->left, &recv, err, errlen))
-            return false;
-        if (node->kind == MOOP_NODE_SEND)
-            return send(recv, msg, FORWARD, out, err, errlen);
-        return send(recv, msg, CHECK, out, err, errlen) &&
-               send(recv, msg, BACKWARD, out, err, errlen);
-    }
+        return run(cx, ast, node->left, &l) &&
+               send(cx, l, &ast->nodes[node->right], FORWARD, out);
+    case MOOP_NODE_UNSEND:
+        return run(cx, ast, node->left, &l) &&
+               send(cx, l, &ast->nodes[node->right], CHECK, out) &&
+               send(cx, l, &ast->nodes[node->right], BACKWARD, out);
     case MOOP_NODE_INHERIT:
-    case MOOP_NODE_BIJECT: {
-        MoopValue l, r;
-        if (!eval_node(ast, node->left, &l, err, errlen) ||
-            !eval_node(ast, node->right, &r, err, errlen))
-            return false;
-        return node->kind == MOOP_NODE_INHERIT
-                   ? inherits(l, r, out, err, errlen)
-                   : mirror(l, r, FORWARD, out, err, errlen);
+        return run(cx, ast, node->left, &l) &&
+               run(cx, ast, node->right, &r) &&
+               inherits(cx, l, r, out);
+    case MOOP_NODE_BIJECT:
+        return run(cx, ast, node->left, &l) &&
+               run(cx, ast, node->right, &r) &&
+               mirror(cx, l, r, FORWARD, out);
+    case MOOP_NODE_IS:
+        return define(cx, ast, node, out);
     }
-    case MOOP_NODE_IS: {
-        if (node->right == -1) {
-            /* the reader hands blocks to moop_eval_block; reaching this
-             * inline means the body never arrived */
-            snprintf(err, errlen, "the definition body is missing");
-            return false;
-        }
-        const MoopNode *lhs = &ast->nodes[node->left];
-        if (lhs->kind == MOOP_NODE_SEND)
-            return eval_teach(ast, lhs, node->right, out, err, errlen);
-        MoopValue value;
-        if (!eval_node(ast, node->right, &value, err, errlen))
-            return false;
-        if (!env_bind(node->start, node->len, value)) {
-            snprintf(err, errlen, "too many names");
-            return false;
-        }
-        *out = value;
-        return true;
-    }
-    }
-    snprintf(err, errlen, "unreachable");
-    return false;
+    return refuse(cx, "unreachable");
 }
+
+/* --- entry points ---------------------------------------------------- */
 
 bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
                char *err, size_t errlen)
 {
+    Context cx = top_level(err, errlen);
     *quiet = ast->nodes[ast->root].kind == MOOP_NODE_IS;
-    return eval_node(ast, ast->root, out, err, errlen);
+    return run(&cx, ast, ast->root, out);
 }
 
 bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
                      char *err, size_t errlen)
 {
-    const MoopNode *root = &head->nodes[head->root];
-    const MoopNode *lhs = &head->nodes[root->left];
+    Context cx = top_level(err, errlen);
+    const MoopNode *is = &head->nodes[head->root];
+    const MoopNode *designator = &head->nodes[is->left];
+    if (designator->kind == MOOP_NODE_SEND)
+        return teach(&cx, head, designator, bodies, nbodies);
 
-    if (lhs->kind == MOOP_NODE_SEND) {
-        MoopValue recv;
-        if (!eval_node(head, lhs->left, &recv, err, errlen)) {
-            free_bodies(bodies, nbodies);
-            return false;
-        }
-        if (recv.kind != MOOP_VAL_PROTO) {
-            free_bodies(bodies, nbodies);
-            snprintf(err, errlen, "only protos host messages");
-            return false;
-        }
-        return teach_store(recv.proto, &head->nodes[lhs->right],
-                           bodies, nbodies, err, errlen);
-    }
-
-    /* name block: evaluate the sequence now, the last value gets the name */
-    MoopValue value = { .kind = MOOP_VAL_BOOL, .truth = false };
-    for (size_t i = 0; i < nbodies; i++) {
-        if (!eval_node(bodies[i], bodies[i]->root, &value, err, errlen)) {
-            free_bodies(bodies, nbodies);
-            return false;
-        }
-    }
-    free_bodies(bodies, nbodies);
-    if (!env_bind(root->start, root->len, value)) {
-        snprintf(err, errlen, "too many names");
-        return false;
-    }
-    return true;
+    /* a name block runs now, and the last value gets the name */
+    MoopValue value = a_truth(false);
+    bool ok = true;
+    for (size_t i = 0; ok && i < nbodies; i++)
+        ok = run(&cx, bodies[i], bodies[i]->root, &value);
+    moop_chains_free(bodies, nbodies);
+    return ok && name(&cx, designator, value);
 }

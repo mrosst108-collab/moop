@@ -1,6 +1,7 @@
 #include <stdio.h>
 #include <string.h>
 #include "eval.h"
+#include "lore.h"
 #include "moop.h"
 #include "parser.h"
 
@@ -23,7 +24,7 @@ static void collect_block(const MoopAst *head_src)
 {
     char line[1024];
     char err[128];
-    MoopAst *bodies[16];
+    MoopAst *bodies[MOOP_BODY_MAX];
     size_t n = 0;
 
     /* the head's lexemes live in the caller's line buffer, which the
