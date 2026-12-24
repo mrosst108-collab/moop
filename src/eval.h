@@ -33,7 +33,13 @@
 /* The seed fixes every answer `chance` will give. */
 void moop_eval_init(uint64_t seed);
 
-/* Evaluate one parsed line. On success returns true; *quiet is set for
+/* Born bodies currently held, reachable or not yet reclaimed. */
+size_t moop_eval_bodies(void);
+
+/* Bodies that no name leads to are reclaimed between statements, so a
+ * proto in *out is good only until the next evaluation.
+ *
+ * Evaluate one parsed line. On success returns true; *quiet is set for
  * definitions (which print nothing). On failure returns false with a
  * message (no "error: " prefix) in err. */
 bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,

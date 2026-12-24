@@ -53,6 +53,12 @@ bool moop_lore_name(const char *word, size_t len, MoopValue value);
 bool moop_lore_teach(const MoopProto *owner, const char *word, size_t len,
                      MoopAst **chains, size_t nchains);
 
+/* For reclaiming bodies. Names are what keep a proto reachable; a
+ * teaching holds nothing alive (its chains refer to things by name), so
+ * it goes when its owner does. */
+void moop_lore_each_named(void (*visit)(MoopProto *proto));
+void moop_lore_forget_unreached(void);
+
 void moop_chains_free(MoopAst **chains, size_t n);
 
 #endif

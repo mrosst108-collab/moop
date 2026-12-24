@@ -2,6 +2,7 @@
 #include <string.h>
 #include "actor.h"
 #include "bridge.h"
+#include "eval.h"
 #include "gates.h"
 #include "proto.h"
 #include "lexer.h"
@@ -367,6 +368,44 @@ static void test_noise(void)
           "a birth from a port is an ordinary proto with random tapes");
 }
 
+static bool say(const char *line, MoopValue *out)
+{
+    MoopAst ast;
+    char err[128];
+    bool quiet;
+    return moop_parse(line, &ast, err, sizeof err) &&
+           moop_eval(&ast, out, &quiet, err, sizeof err);
+}
+
+static void test_reclaim(void)
+{
+    MoopValue v;
+    moop_eval_init(1);
+    bool ok = say("elder is a world", &v) &&
+              say("elder ask tale is 7", &v) &&
+              say("heir is an elder", &v) &&
+              say("5 mirrors heir ask value", &v);
+    long before = v.number;
+    ok = ok && say("elder is 0", &v); /* now reached only through heir */
+    size_t most = 0;
+    for (int i = 0; i < 5000; i++) {
+        ok = ok && say("passing is a world", &v) &&
+             say("passing ask tale is 8", &v);
+        if (moop_eval_bodies() > most)
+            most = moop_eval_bodies();
+    }
+    check(ok && most < 200, "bodies no name leads to are reclaimed");
+    check(say("heir ask value", &v) && v.number == before &&
+          say("heir ask tale", &v) && v.number == 7,
+          "a named body keeps its state, its ancestors and their teachings");
+    /* a reused address must not inherit a dead body's teachings */
+    bool haunted = false;
+    for (int i = 0; i < 500; i++)
+        haunted = haunted || !say("fresh is a world", &v) ||
+                  say("fresh ask tale", &v);
+    check(!haunted, "a new body never answers for a reclaimed one");
+}
+
 static void test_lexer(void)
 {
     MoopLexer lx;
@@ -482,6 +521,7 @@ static void test_parser(void)
 int main(void)
 {
     test_noise();
+    test_reclaim();
     test_lexer();
     test_parser();
     test_ccnot_truth_table();

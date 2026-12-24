@@ -15,8 +15,9 @@
 #define TABLE_CAP 4
 
 /* A proto together with the tapes and table it runs on. */
-typedef struct {
+typedef struct Body {
     MoopProto proto;
+    struct Body *next; /* all born bodies, for reclaiming */
     bool a[LEN_A], marks_a[LEN_A];
     bool b[LEN_B], marks_b[LEN_B];
     MoopProtoMessage table[TABLE_CAP];
@@ -31,6 +32,8 @@ static void birth(MoopProto *generator, Body *child)
 }
 
 static Body world;
+static MoopNoise noise;
+static MoopProto chance = { .facing = MOOP_FACING_USER, .noise = &noise };
 
 static MoopValue a_proto(MoopProto *proto)
 {
@@ -56,8 +59,6 @@ void moop_eval_init(uint64_t seed)
     static bool b[7] = {0, 1, 1, 0, 1, 0, 1}, marks_b[7];
     static MoopMessage table[2];
     static Body root;
-    static MoopNoise noise;
-    static MoopProto chance = { .facing = MOOP_FACING_USER, .noise = &noise };
     if (done)
         return;
     done = true;
@@ -70,6 +71,56 @@ void moop_eval_init(uint64_t seed)
     moop_lore_name("world", 5, a_proto(&world.proto));
     noise.seed = seed;
     moop_lore_name("chance", 6, a_proto(&chance));
+}
+
+/* --- reclaiming ------------------------------------------------------ */
+
+/* Pruning, one level up: a body that no name leads to, directly or
+ * through a descendant, can never be asked anything again. It is causally
+ * inert, and forgetting it changes no answer. Only the system does this,
+ * and only between statements, when no chain holds a body in hand. */
+#define RECLAIM_MIN 64
+
+static Body *born;
+static size_t born_n;
+static size_t reclaim_at = RECLAIM_MIN;
+
+size_t moop_eval_bodies(void)
+{
+    return born_n;
+}
+
+static void reach(MoopProto *proto)
+{
+    for (; proto != NULL && !proto->reached; proto = proto->parent)
+        proto->reached = true;
+}
+
+static void reclaim(void)
+{
+    if (born_n < reclaim_at)
+        return;
+    world.proto.reached = chance.reached = false;
+    for (Body *b = born; b != NULL; b = b->next)
+        b->proto.reached = false;
+
+    reach(&world.proto); /* the top level's receiver, whatever its name */
+    reach(&chance);
+    moop_lore_each_named(reach);
+
+    moop_lore_forget_unreached();
+    for (Body **at = &born; *at != NULL;) {
+        Body *b = *at;
+        if (b->proto.reached) {
+            at = &b->next;
+            continue;
+        }
+        *at = b->next;
+        free(b);
+        born_n--;
+    }
+    /* wait for the population to double, so the cost stays in proportion */
+    reclaim_at = 2 * born_n + RECLAIM_MIN;
 }
 
 /* --- context --------------------------------------------------------- */
@@ -384,6 +435,9 @@ static bool run(const Context *cx, const MoopAst *ast, int idx,
         if (child == NULL)
             return refuse(cx, "out of memory");
         birth(l.proto, child);
+        child->next = born;
+        born = child;
+        born_n++;
         *out = a_proto(&child->proto);
         return true;
     }
@@ -413,6 +467,7 @@ static bool run(const Context *cx, const MoopAst *ast, int idx,
 bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
                char *err, size_t errlen)
 {
+    reclaim();
     Context cx = top_level(err, errlen);
     *quiet = ast->nodes[ast->root].kind == MOOP_NODE_IS;
     return run(&cx, ast, ast->root, out);
@@ -421,6 +476,7 @@ bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
 bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
                      char *err, size_t errlen)
 {
+    reclaim();
     Context cx = top_level(err, errlen);
     const MoopNode *is = &head->nodes[head->root];
     const MoopNode *designator = &head->nodes[is->left];

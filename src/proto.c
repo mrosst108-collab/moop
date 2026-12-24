@@ -48,6 +48,7 @@ static void proto_init(MoopProto *proto,
     proto->hosted = 0;
     proto->capacity = capacity;
     proto->noise = NULL;
+    proto->reached = false;
 }
 
 void moop_actor_generate_root(MoopActor *actor, MoopProto *root,

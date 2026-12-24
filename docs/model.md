@@ -59,8 +59,9 @@ reversibility is self-modification with amnesia.
 
 ## Causal pruning
 
-The loops auto-prune: information not causally related to the current state
-is discarded.
+Pruning discards information not causally related to the current state. It
+is an operation of the core; the interpreter does not apply it to live
+bodies (see "Reclaiming bodies" below).
 
 - **Causal web.** Each cell carries a mark. A cell is marked the first time
   it participates in a *firing* — a tick where both controls are set, so
@@ -85,7 +86,24 @@ Honest caveats of this initial design: an inert cell pruned today might
 have fired in a *future* epoch (its alignments repeat, but A's contents
 will have changed), so pruning trades never-yet-used information for a
 smaller live state; and marks are a conservative, monotone approximation
-(stepping backward also marks).
+(stepping backward also marks). "Inert = independent" is a statement about
+the epoch that has passed, not about the next one.
+
+### Reclaiming bodies
+
+The interpreter prunes one level up, at whole bodies. A proto that no name
+leads to, directly or through a descendant's lineage, can never be asked
+anything again: it is causally inert for good, with none of the caveat
+above. The system reclaims it together with what it was taught.
+
+- **Unobservable.** No answer changes, and `unask` is unaffected, because
+  births already refuse to run backwards.
+- **System-facing.** Programs cannot ask for it. Users forget in their own
+  layer, by rebinding a name or re-teaching a message.
+- **Between statements only**, when no running chain holds a body, and only
+  once the population has doubled, so the cost stays in proportion.
+- `world` and `chance` are never reclaimed. A teaching keeps nothing alive:
+  its chains refer to things by name.
 
 ## Two memories, two logics
 

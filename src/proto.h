@@ -53,6 +53,7 @@ struct MoopProto {
     MoopProto *parent;          /* delegation; NULL at either root */
     MoopFacing facing;
     MoopNoise *noise;           /* NULL, or this is a noise port */
+    bool reached;               /* scratch: eval.c reclaims by it */
 };
 
 /* A noise port is a user-facing root whose answers come from outside the

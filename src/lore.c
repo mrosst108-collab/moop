@@ -68,3 +68,25 @@ bool moop_lore_teach(const MoopProto *owner, const char *word, size_t len,
     l->nchains = nchains;
     return true;
 }
+
+void moop_lore_each_named(void (*visit)(MoopProto *proto))
+{
+    for (MoopLore *l = lore; l != NULL; l = l->next)
+        if (l->owner == NULL && l->value.kind == MOOP_VAL_PROTO)
+            visit(l->value.proto);
+}
+
+void moop_lore_forget_unreached(void)
+{
+    for (MoopLore **at = &lore; *at != NULL;) {
+        MoopLore *l = *at;
+        if (l->owner == NULL || l->owner->reached) {
+            at = &l->next;
+            continue;
+        }
+        *at = l->next;
+        moop_chains_free(l->chains, l->nchains);
+        free(l->word);
+        free(l);
+    }
+}
