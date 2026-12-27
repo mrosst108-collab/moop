@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.7.0" "$("$BIN" --version)"
+check "--version prints version" "moop 0.7.1" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
@@ -82,6 +82,13 @@ t.moop:3: error: unknown name 'ghost'
 exit 1" "$(run '1\n\nghost\n2\n')"
 check "block errors name their own line" "t.moop:3: error: definitions cannot nest (yet)
 exit 1" "$(run 'dog is a world\ndog ask mood is\n    x is 1\n')"
+check "a blank line cannot spill a block into the top level" "t.moop:5: error: this line is indented, but no block is open
+exit 1" "$(run 'dog is a world\ndog ask mood is\n    1\n\n    2\n')"
+check "tabs count as indentation" "t.moop:1: error: this line is indented, but no block is open
+exit 1" "$(run '\t42\n')"
+check "lines of only spaces are blank" "42
+exit 0" "$(run '   \n42\n \t\n')"
+check "the repl refuses stray indentation too" "error: this line is indented, but no block is open" "$(printf '  42\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "quit is only the prompt's way out" "t.moop:1: error: unknown name 'quit'
 exit 1" "$(run 'quit\n')"
 check "carriage returns before a newline are part of the ending" "42

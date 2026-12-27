@@ -143,7 +143,9 @@ A body is a *sequence*: chains evaluate in order and the last value
 answers. Teaching designators store the sequence (deferred, receiver-
 bound at each send); name designators evaluate it now and bind the last
 value. Unindented body lines, empty bodies, and nested definitions are
-refused with plain errors. The parser stays line-shaped — indentation
+refused with plain errors. So is an indented line when no block is open:
+indentation has one meaning, and a body line left behind by a stray blank
+line must not quietly run at the top level. The parser stays line-shaped — indentation
 is handled entirely by the reader.
 
 ## Files
