@@ -60,7 +60,7 @@ make clean    # remove build/
 ./build/moop --version  # print version
 ```
 
-There is no separate lint step; the build uses `-Wall -Wextra -Wpedantic` and warnings should be treated as errors to fix.
+There is no separate lint step; the build uses `-Wall -Wextra -Wpedantic` and warnings should be treated as errors to fix. CI (`.github/workflows/test.yml`) runs `make test` with GCC and Clang on every pull request and on `main`, with `-Werror`.
 
 ## Toolchain notes
 
