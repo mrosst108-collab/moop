@@ -29,35 +29,43 @@ static bool complain(const Reader *r, unsigned long line, const char *msg)
 
 typedef enum { READ_LINE, READ_END, READ_BAD } ReadResult;
 
-/* Read one whole line, without its ending. A line that does not fit is
- * refused, never split in two. */
+/* Read the next line of code, without its comment or trailing blanks. A
+ * line holding only a comment is skipped here, so it is not a blank line
+ * and cannot close a block. A line that does not fit is refused, never
+ * split in two. (moop has no strings, so any `;` starts a comment.) */
 static ReadResult read_line(Reader *r, const char *prompt, char *buf,
                             int size)
 {
-    if (r->path == NULL) {
-        printf("%s", prompt);
-        fflush(stdout);
-    }
-    if (!fgets(buf, size, r->in)) {
-        if (!ferror(r->in))
-            return READ_END;
-        complain(r, r->line + 1, strerror(errno));
-        return READ_BAD;
-    }
-    r->line++;
+    for (;;) {
+        if (r->path == NULL) {
+            printf("%s", prompt);
+            fflush(stdout);
+        }
+        if (!fgets(buf, size, r->in)) {
+            if (!ferror(r->in))
+                return READ_END;
+            complain(r, r->line + 1, strerror(errno));
+            return READ_BAD;
+        }
+        r->line++;
 
-    size_t len = strcspn(buf, "\n");
-    if (buf[len] != '\n' && !feof(r->in)) {
-        int c;
-        while ((c = getc(r->in)) != '\n' && c != EOF)
-            ;
-        complain(r, r->line, "the line is too long");
-        return READ_BAD;
+        size_t len = strcspn(buf, "\n");
+        if (buf[len] != '\n' && !feof(r->in)) {
+            int c;
+            while ((c = getc(r->in)) != '\n' && c != EOF)
+                ;
+            complain(r, r->line, "the line is too long");
+            return READ_BAD;
+        }
+
+        len = strcspn(buf, ";\n");
+        bool comment = buf[len] == ';';
+        while (len > 0 && strchr(" \t\r", buf[len - 1]) != NULL)
+            len--;
+        buf[len] = '\0';
+        if (len > 0 || !comment)
+            return READ_LINE;
     }
-    if (len > 0 && buf[len - 1] == '\r')
-        len--;
-    buf[len] = '\0';
-    return READ_LINE;
 }
 
 static void print_value(const MoopValue *v)
@@ -172,7 +180,7 @@ static bool session(Reader *r)
         if (repl && got == READ_LINE && strcmp(line, "quit") == 0)
             break;
         bool ok = got == READ_LINE &&
-                  (line[strspn(line, " \t")] == '\0' || interpret(r, line));
+                  (line[0] == '\0' || interpret(r, line));
         if (!ok && (!repl || ferror(r->in)))
             return false;
     }

@@ -169,6 +169,11 @@ at the prompt:
   are matched exactly, so `island`, `asked`, and `answer` stay words.
 - Numbers: decimal digit runs.
 - `<->` is matched before `<-` (longest match).
+- `;` starts a comment, which runs to the end of the line. A line holding
+  only a comment is skipped entirely: unlike a blank line, it does not
+  close a block. Comments are for the reader of the source, so the
+  session reader drops them before the lexer; they are never part of a
+  stored chain.
 - A bare `-`, `<`, or any other stray character is a lex error: the
   interpreter reports it rather than guessing.
 

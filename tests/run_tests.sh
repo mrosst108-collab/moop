@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.7.1" "$("$BIN" --version)"
+check "--version prints version" "moop 0.8.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
@@ -93,6 +93,15 @@ check "quit is only the prompt's way out" "t.moop:1: error: unknown name 'quit'
 exit 1" "$(run 'quit\n')"
 check "carriage returns before a newline are part of the ending" "42
 exit 0" "$(run 'x is 42\r\nx\r\n')"
+check "comments run to the end of the line" "42
+exit 0" "$(run '; a note\nx is 42 ; the answer\nx;\n')"
+check "a comment line does not close its block" "2
+exit 0" "$(run 'dog is a world\ndog ask mood is ; a block\n    1\n    ; indented\n; flush left\n    2\n\ndog ask mood\n')"
+check "a blank line still closes a block of comments" "t.moop:1: error: the definition body is empty
+exit 1" "$(run 'age is\n    ; nothing here\n\n')"
+check "comment lines are counted" "t.moop:3: error: unknown name 'ghost'
+exit 1" "$(run '; one\n; two\nghost\n')"
+check "quit may carry a comment" "0" "$(printf 'quit ; bye\n42\n' | "$BIN" 2>&1 | grep -c -e 42 -e error)"
 long=$(printf '%01100d' 0)
 check "overlong lines are refused, not split" "t.moop:2: error: the line is too long
 exit 1" "$(run "x is 1\n$long\nx\n")"
