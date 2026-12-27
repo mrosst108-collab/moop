@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.10.0" "$("$BIN" --version)"
+check "--version prints version" "moop 0.10.1" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 # Artifact identity only: the copy of the wiring-1 trace kept by the related
 # Selvage tree is moop's file, byte for byte. This runs neither language;

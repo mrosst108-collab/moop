@@ -1,6 +1,10 @@
+#define _POSIX_C_SOURCE 200809L
+#include <signal.h>
 #include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "actor.h"
 #include "encode.h"
 #include "gates.h"
@@ -144,6 +148,46 @@ static void test_maybe(void)
     check(a[0] == 1 && a[1] == 0 && a[2] == 1 && a[3] == 1 && a[4] == 0 &&
           core.a.head == 0 && core.b.head == 0,
           "maybe's effect on system memory is fully reversible");
+}
+
+/* A failed assertion aborts, so each misuse runs in a child process. */
+static bool aborts(void (*misuse)(void))
+{
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid < 0)
+        return false;
+    if (pid == 0) {
+        close(STDERR_FILENO);
+        misuse();
+        _exit(0);
+    }
+    int status;
+    return waitpid(pid, &status, 0) == pid
+        && WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
+}
+
+static void init_core(size_t len_a, size_t len_b, bool prune_then_back)
+{
+    bool a[8] = {0}, ma[8] = {0}, b[8] = {0}, mb[8] = {0};
+    MoopCore core;
+    moop_core_init(&core, a, ma, len_a, b, mb, len_b);
+    if (prune_then_back) {
+        moop_core_step(&core);
+        moop_core_prune(&core);
+        moop_core_step_back(&core);
+    }
+}
+
+static void shared_factor(void) { init_core(4, 6, false); }
+static void coprime(void) { init_core(5, 6, false); }
+static void back_past_prune(void) { init_core(5, 6, true); }
+
+static void test_admissibility(void)
+{
+    check(!aborts(coprime), "coprime loop lengths are accepted");
+    check(aborts(shared_factor), "loop lengths with a shared factor are refused");
+    check(aborts(back_past_prune), "stepping back past a prune is refused");
 }
 
 static void test_causal_pruning(void)
@@ -633,6 +677,7 @@ int main(void)
     test_counter_rotation();
     test_gate_computes();
     test_reversibility();
+    test_admissibility();
     test_causal_pruning();
     test_auto_prune_epoch();
     test_irreversible_logic();

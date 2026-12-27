@@ -1,6 +1,6 @@
-# The moop language (version 0.10.0)
+# The moop language (version 0.10.1)
 
-This describes moop as it stands in 0.10.0, for someone who wants to
+This describes moop as it stands in 0.10.1, for someone who wants to
 read or write it. The reasons behind each decision are in `syntax.md`,
 `arguments.md` and `foundations.md`. The machine underneath is in
 `model.md`. The method that admits or removes a feature is in
@@ -237,7 +237,9 @@ a message that takes something. A headless chain must begin with
 ## Lineage
 
 `child inherits parent` asks whether `parent` is the proto `child` was
-born from: `true` or `false`. Parents never change, so the lineage can
+born from: `true` or `false`. It asks and creates nothing, and it asks
+about the birth parent only: for a grandparent it answers `false`.
+Parents never change, so the lineage can
 never form a cycle. To change behaviour, birth a new proto and rebind
 the name; there is no re-parenting.
 
@@ -245,7 +247,9 @@ the name; there is no re-parenting.
 
 `mirrors` relates two things without losing information, and it is
 carried out with real reversible gates. Every form undoes itself:
-applied twice, it is the identity.
+applied twice, it is the identity. That makes each one an involution,
+which is a special kind of bijection: a general bijection has an inverse,
+but need not be its own.
 
 - **A number and a proto:** `5 mirrors box` XORs 5 onto the proto's
   body. A body holds whole numbers from 0 to 255; anything else is
@@ -280,7 +284,7 @@ that fires into both.
 - **What a program reaches of this.** These are properties of the
   machine, shown by its C tests. A program reaches the machine through
   births, `ask maybe`, `ask value` and `mirrors`, and through nothing
-  else. In 0.10.0 a program cannot run a body backward, and no body is
+  else. In 0.10.1 a program cannot run a body backward, and no body is
   pruned while a program runs (`model.md`).
 - **Two memories, two logics.**
   - Gates act on the tapes; ordinary logic acts on values in memory.

@@ -22,7 +22,7 @@ messages.
 |---|---|---|---|---|
 | `ask` | `->` | message passing | asymmetric | user (irreversible) |
 | `inherits` | `<-` | lineage predicate | asymmetric | user (irreversible) |
-| `mirrors` | `<->` | bijection | symmetric | system (reversible) for bodies; certified in the user layer for numbers (ruled 2026-11-24) |
+| `mirrors` | `<->` | bijection (every built form an involution) | symmetric | system (reversible) for bodies; certified in the user layer for numbers (ruled 2026-11-24) |
 | `is` | — | identity | asymmetric | binding |
 | `a` / `an` | — | birth | prefix | generation (the bridge) |
 
@@ -33,7 +33,8 @@ in their shape — the two-layer model surfacing in the syntax:
 - **`x -> y` (message passing).** Flow reads left to right: x is sent to y.
   Sending is consumption; the receiver is free to forget. Irreversible, so
   it belongs to the user layer.
-- **`child <- parent` (inheritance — decided: a lineage predicate).**
+- **`child <- parent` (lineage — decided: a predicate).** It asks about
+  established lineage and creates none; a grandparent answers false.
   Parents are fixed at generation and can never be rewired; `<-` asks
   "is parent my birth parent?" and evaluates to true/false. Reads
   naturally as a statement of standing fact ("child inherits from
@@ -46,6 +47,7 @@ in their shape — the two-layer model surfacing in the syntax:
   compiled to gate-layer constructions — the syntax's window onto the
   reversible core. Every implemented form is an **involution**: applying
   the same `<->` twice is the identity, so "bijective" is a tested fact.
+  An involution is its own inverse; a general bijection need not be.
   **What `mirrors` means (ruled 2026-11-24; `foundations.md`):** a
   certified bijection, applied twice the identity on its domain. Every
   form needs a certificate that it loses nothing: on bodies, that it is
