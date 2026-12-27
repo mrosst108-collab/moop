@@ -2,15 +2,43 @@
 
 Design notes for the surface language. The pipeline is lex
 (`src/lexer.{h,c}`) → parse (`src/parser.{h,c}`) → eval
-(`src/eval.{h,c}`). All five operators evaluate today; the status at the
+(`src/eval.{h,c}`). Every operator evaluates today; the status at the
 end says what does not.
 
 Guiding principle: **minimalism through synergy and orthogonality** —
-one grammar rule, five operators with one non-overlapping job each, and
+one grammar rule, operators with one non-overlapping job each, and
 every construct must compound with the machine model rather than sit
 beside it.
 
-## The relational operators
+## Three relations, one lookup
+
+The arrows are the three relations of the language. Each carries its own
+obligation, and none can stand in for another:
+
+| Relation | Obligation |
+|---|---|
+| `x -> m` message | find the chain and run it for the receiver |
+| `x <- y` lineage | tell the truth about a birth; it never changes one |
+| `x <-> y` bijection | be its own inverse, by gates |
+
+`'s` is not a fourth relation. It is the first half of the message arrow:
+
+```
+x's m  =  find(x, m)
+x -> m =  run(find(x, m), for x)
+```
+
+`find` is one function in the evaluator: x's own chain, else the nearest
+ancestor's. Lineage decides where it looks, and `is` decides what it finds
+there, by teaching or giving to the receiver alone. (`maybe`, `value` and
+C-hosted messages have no chain, so asking answers them directly and `'s`
+refuses them.)
+
+`<->` stands apart. It acts on bodies, in system memory. Teaching, giving
+and reading act on chains, in user memory, and are not reversible: teaching
+a message again replaces what was there.
+
+## The operators
 
 Words are the canonical spellings (Quorum's evidence: words read better
 than symbols, especially for newcomers); the arrows are exact aliases —

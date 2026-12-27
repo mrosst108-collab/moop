@@ -39,7 +39,8 @@ This stores a chain that asks `dog`, so `dog` is the receiver.
 
 `X's M` selects the chain that `X ask M` would run, without running it.
 There is one lookup, and asking and the possessive share it, so reading
-can never describe a different language from the one that runs.
+can never describe a different language from the one that runs. The
+possessive is half of the message arrow, not a relation of its own.
 
 - **It has no effect.** `dog ask mood` may step the reversible core
   through `maybe`. `dog's mood` never touches a tape.
@@ -114,7 +115,7 @@ None covers the uses without ambiguity, so the possessive earns its place.
 
 ## Costs
 
-- A fifth operator, and the only one without a word spelling.
+- One more operator, with no word spelling.
 - A second way to teach. `cat ask size is ...` writes a new chain;
   `cat's size is ...` gives an existing one. The difference must be taught
   early, because `cat ask size is dog ask size` looks similar.

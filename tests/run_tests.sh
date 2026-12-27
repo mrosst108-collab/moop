@@ -154,6 +154,14 @@ refuse "chains are not asked" "only protos host messages (yet)" "dog's size ask 
 refuse "chains are not mirrored" "a bijection relates a value and a body, or two bodies" "dog's size mirrors dog"
 refuse "other apostrophes are still errors" "unexpected character '''" "dog'size"
 
+# three relations in two notations, one lookup
+arrows="animal is a world\nanimal -> size is -> value\ndog is an animal\nrex is a dog\nrex -> size\nrex's size\nrex <- dog\nrex <- animal\nrex -> size is 7\nrex -> size\ndog -> size\n5 <-> rex -> value\n5 <-> rex -> value\n"
+words=$(printf '%s' "$arrows" | sed 's/<->/mirrors/g; s/->/ask/g; s/<-/inherits/g')
+check "arrows and words are one language" "$(run "$arrows")" "$(run "$words")"
+check "stating a lineage does not create one" "false
+t.moop:5: error: nothing in the lineage hosts \"size\"
+exit 1" "$(run 'animal is a world\ndog is a world\ndog <- animal\nanimal -> size is 4\ndog -> size\n')"
+
 # honesty: what is not implemented says so
 check "oversized values are refused, not truncated" "error: an 8-cell loop carries at most 255" "$(printf 'c is a world\n256 <-> c\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "number-number bijection is honestly absent" "error: a bijection relates a value and a body, or two bodies" "$(printf '1 <-> 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"

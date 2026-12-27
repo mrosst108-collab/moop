@@ -49,10 +49,11 @@ compilers such as GCC 13 — the Makefile detects which one to use).
 
 ## Status
 
-The first slice of the language runs. Five relational operators — `->`
-message passing, `<-` lineage, `<->` bijection, `'s` possession, `is`
-naming (see [docs/syntax.md](docs/syntax.md)). The arrows' shapes mirror
-the machine: one-way arrows forget, the two-way arrow is reversible.
+The first slice of the language runs. Three relations — `->`
+message passing, `<-` lineage, `<->` bijection — whose shapes mirror the
+machine: one-way arrows forget, the two-way arrow is reversible. Beside
+them, `is` names and teaches, and `'s` reads what a message holds (see
+[docs/syntax.md](docs/syntax.md)).
 
 ```
 moop> animal is a world
