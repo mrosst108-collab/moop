@@ -34,6 +34,40 @@ void moop_ast_free(MoopAst *ast)
     free(ast);
 }
 
+static void print_node(const MoopAst *ast, int idx, FILE *out)
+{
+    const MoopNode *node = &ast->nodes[idx];
+    const char *op;
+    switch (node->kind) {
+    case MOOP_NODE_WORD:
+    case MOOP_NODE_NUMBER:
+        fprintf(out, "%.*s", (int)node->len, node->start);
+        return;
+    case MOOP_NODE_BIRTH:
+        fprintf(out, "%.*s ", (int)node->len, node->start);
+        print_node(ast, node->left, out);
+        return;
+    case MOOP_NODE_RECEIVER: return; /* the unspoken head */
+    case MOOP_NODE_SEND:     op = " ask ";      break;
+    case MOOP_NODE_INHERIT:  op = " inherits "; break;
+    case MOOP_NODE_BIJECT:   op = " mirrors ";  break;
+    case MOOP_NODE_POSSESS:  op = "'s ";        break;
+    case MOOP_NODE_IS:       op = " is ";       break;
+    default:                 return;
+    }
+    print_node(ast, node->left, out);
+    if (ast->nodes[node->left].kind == MOOP_NODE_RECEIVER && *op == ' ')
+        op++;
+    fputs(op, out);
+    if (node->right != -1)
+        print_node(ast, node->right, out);
+}
+
+void moop_ast_print(const MoopAst *ast, FILE *out)
+{
+    print_node(ast, ast->root, out);
+}
+
 #define MAX_TOKENS 128
 
 typedef struct {
@@ -87,7 +121,8 @@ static int parse_term(Parser *p)
         }
         int core = parse_term(p);
         return add_node(p, (MoopNode){
-            .kind = MOOP_NODE_BIRTH, .left = core, .right = -1,
+            .kind = MOOP_NODE_BIRTH, .start = t.start, .len = t.len,
+            .left = core, .right = -1,
         });
     }
     if (t.kind == MOOP_TOK_WORD || t.kind == MOOP_TOK_NUMBER) {
@@ -105,7 +140,7 @@ static int parse_term(Parser *p)
 static bool is_op(MoopTokKind kind)
 {
     return kind == MOOP_TOK_SEND || kind == MOOP_TOK_INHERIT ||
-           kind == MOOP_TOK_BIJECT;
+           kind == MOOP_TOK_BIJECT || kind == MOOP_TOK_POSSESS;
 }
 
 static int parse_chain(Parser *p)
@@ -123,6 +158,7 @@ static int parse_chain(Parser *p)
         case MOOP_TOK_SEND:    kind = MOOP_NODE_SEND;    break;
         case MOOP_TOK_INHERIT: kind = MOOP_NODE_INHERIT; break;
         case MOOP_TOK_BIJECT:  kind = MOOP_NODE_BIJECT;  break;
+        case MOOP_TOK_POSSESS: kind = MOOP_NODE_POSSESS; break;
         default:
             return left;
         }
@@ -166,7 +202,8 @@ bool moop_parse(const char *src, MoopAst *ast, char *err, size_t errlen)
     if (!p.failed && peek(&p).kind == MOOP_TOK_IS) {
         const MoopNode *lhs = &p.ast->nodes[first];
         bool name_def = lhs->kind == MOOP_NODE_WORD;
-        bool msg_def = lhs->kind == MOOP_NODE_SEND &&
+        bool msg_def = (lhs->kind == MOOP_NODE_SEND ||
+                        lhs->kind == MOOP_NODE_POSSESS) &&
                        p.ast->nodes[lhs->right].kind == MOOP_NODE_WORD;
         if (!name_def && !msg_def) {
             fail(&p, "only names and messages can be defined");

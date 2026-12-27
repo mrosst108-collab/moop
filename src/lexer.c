@@ -39,6 +39,12 @@ MoopToken moop_lexer_next(MoopLexer *lx)
         return make(MOOP_TOK_INHERIT, s + p, 2);
     }
 
+    if (c == '\'' && s[p + 1] == 's' &&
+        !isalnum((unsigned char)s[p + 2]) && s[p + 2] != '_') {
+        lx->pos = p + 2;
+        return make(MOOP_TOK_POSSESS, s + p, 2);
+    }
+
     if (isalpha((unsigned char)c) || c == '_') {
         size_t n = p;
         while (isalpha((unsigned char)s[n]) || isdigit((unsigned char)s[n]) ||

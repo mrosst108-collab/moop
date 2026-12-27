@@ -1,8 +1,4 @@
-# Proposal: reflection with the possessive
-
-Status: proposed, not implemented.
-
-## Summary
+# Reflection: the possessive
 
 Asking runs a message. The possessive names the chain behind it:
 
@@ -18,19 +14,19 @@ cat's size is dog's size    ; cat now has the same chain
 cat ask size                ; cat's own value: 52
 ```
 
-This adds one operator (`'s`) and one kind of value (a chain). A chain
-can be printed, named, and given to another proto.
+The possessive is one operator (`'s`) with one kind of value (a chain).
+A chain can be printed, named, and given to another proto.
 
 ## What forces it
 
 moop holds that user code is data: a taught body is stored as the
-structure the parser produced. Today only the interpreter can see that
-data. A program can write a chain and run it, but never hold one, so for
-the programmer the axiom is not yet true.
+structure the parser produced, but only the interpreter could see that
+data. Without the possessive, a program can write a chain and run it but
+never hold one, so for the programmer the axiom is not true.
 
-The gap also has a practical cost. There is no way to give one proto
-another's behavior except through the lineage, which is fixed at birth.
-The nearest attempt means something else:
+The gap also has a practical cost. One proto could take on another's
+behavior only through the lineage, which is fixed at birth. The nearest
+attempt means something else:
 
 ```
 cat ask size is dog ask size
@@ -41,12 +37,15 @@ This stores a chain that asks `dog`, so `dog` is the receiver.
 
 ## Reading: `dog's size`
 
-`X's M` finds the chain that `X ask M` would run, without running it.
+`X's M` selects the chain that `X ask M` would run, without running it.
+There is one lookup, and asking and the possessive share it, so reading
+can never describe a different language from the one that runs.
 
 - **It has no effect.** `dog ask mood` may step the reversible core
   through `maybe`. `dog's mood` never touches a tape.
 - **It follows the lineage**, as asking does. If `rex` is a dog with no
-  `size` of its own, `rex's size` is the chain `dog` was taught.
+  `size` of its own, `rex's size` is the chain `dog` was taught. It shows
+  what would run, not who owns it.
 - **It is a snapshot.** Teaching `dog` a new `size` later does not change
   a chain already read.
 - **It refuses what has no chain.** `maybe` and `value` are innate, and
@@ -55,7 +54,7 @@ This stores a chain that asks `dog`, so `dog` is the receiver.
 It joins the other operators in the one grammar rule, associating left:
 
 ```
-chain := [term] (op term)*      op gains 's
+chain := [term] (op term)*      's is an op
 ```
 
 So `rex ask friend's size` reads as "ask rex for friend; that one's
@@ -67,8 +66,8 @@ receiver, with no extra rule.
 `is` already has two forms. A name evaluates its right side now; a
 message stores its right side unevaluated. The possessive is a name, so
 it follows the first form: the right side evaluates now, and `cat` is
-taught the chain that results. As with all teaching, only `cat` changes,
-never its lineage.
+taught the chain that results. As with all teaching, only `cat` changes:
+a chain that `cat` inherited is shadowed, never altered in the ancestor.
 
 Only a chain can be given. `cat's size is 9` is refused, with an error
 that suggests `cat ask size is 9`.
@@ -80,7 +79,8 @@ that suggests `cat ask size is 9`.
   Chains associate left and every right operand is a single term, so the
   text never needs parentheses. Teaching the printed text gives back the
   same structure. Comments are not part of a chain and do not appear.
-- It is immutable and lives in RAM. Nothing goes on the tapes, so
+- It is immutable, so giving shares it rather than copying it, and nobody
+  can tell the difference. It lives in RAM. Nothing goes on the tapes, so
   `mirrors` refuses it.
 - It has no messages, is not a proto, and cannot be born from or asked.
 - There is no operator to run one. Give it to a proto and ask.
@@ -129,26 +129,12 @@ Building chains piece by piece, comparing them, listing what a proto was
 taught, and quoting a chain without teaching it first. Each needs its own
 case.
 
-## Implementation
+## Where it lives
 
-- **Lexer:** `'s` becomes a token when no letter, digit or underscore
-  follows. Any other `'` stays an error. No existing program changes
-  meaning, since every `'` outside a comment is an error today.
-- **Parser:** one new operator, and one new designator on the left of `is`.
-- **Evaluator:** one value kind, a lookup shared with asking, and a printer.
-- **Memory:** re-teaching currently frees the old body, which would leave a
-  held chain dangling. Bodies should instead be shared and kept for the
-  session, as protos already are. Each line costs about 2 KB.
-
-The main test is a round trip: print a chain, teach the printed text, and
-print it again. Others cover the receiver after giving, snapshots, lineage
-lookup, each refusal, and that reading leaves the tapes unchanged.
-
-## Decisions needed
-
-1. Is the possessive the right form? Recommended: yes.
-2. Should reading follow the lineage? Recommended: yes, so that it always
-   shows what asking would run. The cost is that it does not say whether
-   the chain is the proto's own.
-3. Should giving ship together with reading? Recommended: yes. A chain that
-   can only be printed goes nowhere.
+- **Lexer:** `'s` is a token when no letter, digit or underscore follows.
+  Any other `'` is an error.
+- **Parser:** one operator, one designator on the left of `is`, and
+  `moop_ast_print`, which writes a chain as source.
+- **Evaluator:** `find_chain` is the one lookup. A taught message holds a
+  shared `MoopChain`, kept for the session as protos are, so a chain in
+  hand never dangles. Each line costs about 2 KB.

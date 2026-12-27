@@ -71,13 +71,10 @@ static bool env_bind(const char *name, size_t len, MoopValue value)
  * inline chain); the last chain's value answers. Nothing user-facing
  * lives on the tapes. */
 
-#define BODY_MAX 16
-
 typedef struct {
     MoopProto *owner;
     char *name;
-    MoopAst *bodies[BODY_MAX];  /* owned deep copies */
-    size_t nbodies;
+    const MoopChain *chain;
 } Teaching;
 
 #define TEACHINGS_MAX 128
@@ -90,6 +87,25 @@ static void free_bodies(MoopAst **bodies, size_t n)
         moop_ast_free(bodies[i]);
 }
 
+static MoopChain *chains; /* every chain made this session */
+
+/* Make a chain, taking ownership of the lines (freed on failure). */
+static const MoopChain *make_chain(MoopAst **lines, size_t n,
+                                   char *err, size_t errlen)
+{
+    MoopChain *c = malloc(sizeof *c);
+    if (c == NULL) {
+        free_bodies(lines, n);
+        snprintf(err, errlen, "out of memory");
+        return NULL;
+    }
+    memcpy(c->lines, lines, n * sizeof *lines);
+    c->count = n;
+    c->next = chains;
+    chains = c;
+    return c;
+}
+
 static Teaching *find_teaching(const MoopProto *owner,
                                const char *name, size_t len)
 {
@@ -98,6 +114,19 @@ static Teaching *find_teaching(const MoopProto *owner,
             strlen(teachings[i].name) == len &&
             memcmp(teachings[i].name, name, len) == 0)
             return &teachings[i];
+    return NULL;
+}
+
+/* The one lookup, shared by asking and possession: the receiver's own
+ * chain, else the nearest ancestor's. NULL if nobody was taught it. */
+static const MoopChain *find_chain(const MoopProto *receiver,
+                                   const MoopNode *msg)
+{
+    for (const MoopProto *p = receiver; p != NULL; p = p->parent) {
+        const Teaching *t = find_teaching(p, msg->start, msg->len);
+        if (t != NULL)
+            return t->chain;
+    }
     return NULL;
 }
 
@@ -158,8 +187,8 @@ static bool is_innate(const MoopNode *msg)
  * restored. */
 static int send_depth;
 
-static bool eval_teaching(const Teaching *t, MoopValue receiver,
-                          MoopValue *out, char *err, size_t errlen)
+static bool run_chain(const MoopChain *chain, MoopValue receiver,
+                      MoopValue *out, char *err, size_t errlen)
 {
     if (send_depth == 32) {
         snprintf(err, errlen, "message recursion too deep");
@@ -170,29 +199,63 @@ static bool eval_teaching(const Teaching *t, MoopValue receiver,
     current_receiver = receiver;
     send_depth++;
     bool ok = true;
-    for (size_t i = 0; ok && i < t->nbodies; i++)
-        ok = eval_node(t->bodies[i], t->bodies[i]->root, out, err, errlen);
+    for (size_t i = 0; ok && i < chain->count; i++)
+        ok = eval_node(chain->lines[i], chain->lines[i]->root, out,
+                       err, errlen);
     send_depth--;
     current_receiver = saved;
     return ok;
+}
+
+/* Resolve `receiver ask message` or `receiver's message` to its parts. */
+static bool eval_slot(const MoopAst *ast, const MoopNode *node,
+                      MoopValue *recv, const MoopNode **msg,
+                      char *err, size_t errlen)
+{
+    if (!eval_node(ast, node->left, recv, err, errlen))
+        return false;
+    *msg = &ast->nodes[node->right];
+    if ((*msg)->kind != MOOP_NODE_WORD) {
+        snprintf(err, errlen, "a message must be a name");
+        return false;
+    }
+    if (recv->kind != MOOP_VAL_PROTO) {
+        snprintf(err, errlen, "only protos host messages (yet)");
+        return false;
+    }
+    return true;
+}
+
+/* Possession: the chain that asking would run, without running it. */
+static bool eval_possess(const MoopAst *ast, const MoopNode *node,
+                         MoopValue *out, char *err, size_t errlen)
+{
+    MoopValue recv;
+    const MoopNode *msg;
+    if (!eval_slot(ast, node, &recv, &msg, err, errlen))
+        return false;
+    if (is_innate(msg)) {
+        snprintf(err, errlen, "%.*s is innate: it has no chain",
+                 (int)msg->len, msg->start);
+        return false;
+    }
+    const MoopChain *chain = find_chain(recv.proto, msg);
+    if (chain == NULL) {
+        snprintf(err, errlen, "nothing in the lineage was taught \"%.*s\"",
+                 (int)msg->len, msg->start);
+        return false;
+    }
+    *out = (MoopValue){ .kind = MOOP_VAL_CHAIN, .chain = chain };
+    return true;
 }
 
 static bool eval_send(const MoopAst *ast, const MoopNode *node,
                       MoopValue *out, char *err, size_t errlen)
 {
     MoopValue recv;
-    if (!eval_node(ast, node->left, &recv, err, errlen))
+    const MoopNode *msg;
+    if (!eval_slot(ast, node, &recv, &msg, err, errlen))
         return false;
-
-    const MoopNode *msg = &ast->nodes[node->right];
-    if (msg->kind != MOOP_NODE_WORD) {
-        snprintf(err, errlen, "a message must be a name");
-        return false;
-    }
-    if (recv.kind != MOOP_VAL_PROTO) {
-        snprintf(err, errlen, "only protos host messages (yet)");
-        return false;
-    }
 
     /* dispatch: innate, then taught (delegating), then C-hosted */
     if (msg->len == 5 && memcmp(msg->start, "maybe", 5) == 0) {
@@ -206,11 +269,9 @@ static bool eval_send(const MoopAst *ast, const MoopNode *node,
         return true;
     }
 
-    for (MoopProto *p = recv.proto; p != NULL; p = p->parent) {
-        const Teaching *t = find_teaching(p, msg->start, msg->len);
-        if (t != NULL)
-            return eval_teaching(t, recv, out, err, errlen);
-    }
+    const MoopChain *chain = find_chain(recv.proto, msg);
+    if (chain != NULL)
+        return run_chain(chain, recv, out, err, errlen);
 
     char name[64];
     if (msg->len >= sizeof name) {
@@ -228,25 +289,20 @@ static bool eval_send(const MoopAst *ast, const MoopNode *node,
     return false;
 }
 
-/* Store a teaching, taking ownership of the bodies (freed on failure). */
-static bool teach_store(MoopProto *owner, const MoopNode *msg,
-                        MoopAst **bodies, size_t nbodies,
-                        char *err, size_t errlen)
+/* Teach the owner itself: ancestors are never changed, only shadowed. */
+static bool teach(MoopProto *owner, const MoopNode *msg,
+                  const MoopChain *chain, char *err, size_t errlen)
 {
     if (is_innate(msg)) {
-        free_bodies(bodies, nbodies);
         snprintf(err, errlen, "%.*s is innate", (int)msg->len, msg->start);
         return false;
     }
 
     Teaching *t = find_teaching(owner, msg->start, msg->len);
-    if (t != NULL) {
-        free_bodies(t->bodies, t->nbodies); /* re-teaching replaces */
-    } else {
+    if (t == NULL) {
         char *name = malloc(msg->len + 1);
         if (teachings_n == TEACHINGS_MAX || name == NULL) {
             free(name);
-            free_bodies(bodies, nbodies);
             snprintf(err, errlen, "too many teachings");
             return false;
         }
@@ -256,34 +312,48 @@ static bool teach_store(MoopProto *owner, const MoopNode *msg,
         t->owner = owner;
         t->name = name;
     }
-    memcpy(t->bodies, bodies, nbodies * sizeof *bodies);
-    t->nbodies = nbodies;
+    t->chain = chain; /* re-teaching replaces */
     return true;
 }
 
-static bool eval_teach(const MoopAst *ast, const MoopNode *designator,
-                       int bodyidx, MoopValue *out, char *err, size_t errlen)
+/* `receiver ask message is ...`: teach the lines as written, unevaluated.
+ * Takes ownership of the lines in every outcome. */
+static bool eval_teach(const MoopAst *ast, const MoopNode *lhs,
+                       MoopAst **lines, size_t n, char *err, size_t errlen)
 {
     MoopValue recv;
-    if (!eval_node(ast, designator->left, &recv, err, errlen))
+    const MoopNode *msg;
+    if (!eval_slot(ast, lhs, &recv, &msg, err, errlen)) {
+        free_bodies(lines, n);
         return false;
-    if (recv.kind != MOOP_VAL_PROTO) {
-        snprintf(err, errlen, "only protos host messages");
+    }
+    const MoopChain *chain = make_chain(lines, n, err, errlen);
+    return chain != NULL && teach(recv.proto, msg, chain, err, errlen);
+}
+
+/* `name is ...` and `receiver's message is ...`: the left side denotes a
+ * value already evaluated. A message can only hold a chain. */
+static bool eval_bind(const MoopAst *ast, const MoopNode *lhs,
+                      MoopValue value, char *err, size_t errlen)
+{
+    if (lhs->kind == MOOP_NODE_WORD) {
+        if (env_bind(lhs->start, lhs->len, value))
+            return true;
+        snprintf(err, errlen, "too many names");
         return false;
     }
 
-    MoopAst *body = moop_ast_clone(ast);
-    if (body == NULL) {
-        snprintf(err, errlen, "out of memory");
+    MoopValue recv;
+    const MoopNode *msg;
+    if (!eval_slot(ast, lhs, &recv, &msg, err, errlen))
+        return false;
+    if (value.kind != MOOP_VAL_CHAIN) {
+        snprintf(err, errlen, "only a chain can be given; "
+                 "to teach an answer, say: ask %.*s is ...",
+                 (int)msg->len, msg->start);
         return false;
     }
-    body->root = bodyidx; /* the stored chain, not the whole definition */
-
-    if (!teach_store(recv.proto, &ast->nodes[designator->right],
-                     &body, 1, err, errlen))
-        return false;
-    *out = (MoopValue){ .kind = MOOP_VAL_BOOL, .truth = true };
-    return true;
+    return teach(recv.proto, msg, value.chain, err, errlen);
 }
 
 static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
@@ -331,6 +401,8 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
     }
     case MOOP_NODE_SEND:
         return eval_send(ast, node, out, err, errlen);
+    case MOOP_NODE_POSSESS:
+        return eval_possess(ast, node, out, err, errlen);
     case MOOP_NODE_INHERIT: {
         MoopValue child, parent;
         if (!eval_node(ast, node->left, &child, err, errlen) ||
@@ -385,17 +457,18 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
             return false;
         }
         const MoopNode *lhs = &ast->nodes[node->left];
-        if (lhs->kind == MOOP_NODE_SEND)
-            return eval_teach(ast, lhs, node->right, out, err, errlen);
-        MoopValue value;
-        if (!eval_node(ast, node->right, &value, err, errlen))
-            return false;
-        if (!env_bind(node->start, node->len, value)) {
-            snprintf(err, errlen, "too many names");
-            return false;
+        if (lhs->kind == MOOP_NODE_SEND) {
+            MoopAst *line = moop_ast_clone(ast);
+            if (line == NULL) {
+                snprintf(err, errlen, "out of memory");
+                return false;
+            }
+            line->root = node->right; /* the chain, not the definition */
+            *out = (MoopValue){ .kind = MOOP_VAL_BOOL, .truth = true };
+            return eval_teach(ast, lhs, &line, 1, err, errlen);
         }
-        *out = value;
-        return true;
+        return eval_node(ast, node->right, out, err, errlen) &&
+               eval_bind(ast, lhs, *out, err, errlen);
     }
     }
     snprintf(err, errlen, "unreachable");
@@ -415,22 +488,10 @@ bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
     const MoopNode *root = &head->nodes[head->root];
     const MoopNode *lhs = &head->nodes[root->left];
 
-    if (lhs->kind == MOOP_NODE_SEND) {
-        MoopValue recv;
-        if (!eval_node(head, lhs->left, &recv, err, errlen)) {
-            free_bodies(bodies, nbodies);
-            return false;
-        }
-        if (recv.kind != MOOP_VAL_PROTO) {
-            free_bodies(bodies, nbodies);
-            snprintf(err, errlen, "only protos host messages");
-            return false;
-        }
-        return teach_store(recv.proto, &head->nodes[lhs->right],
-                           bodies, nbodies, err, errlen);
-    }
+    if (lhs->kind == MOOP_NODE_SEND)
+        return eval_teach(head, lhs, bodies, nbodies, err, errlen);
 
-    /* name block: evaluate the sequence now, the last value gets the name */
+    /* evaluate the sequence now; the left side denotes the last value */
     MoopValue value = { .kind = MOOP_VAL_BOOL, .truth = false };
     for (size_t i = 0; i < nbodies; i++) {
         if (!eval_node(bodies[i], bodies[i]->root, &value, err, errlen)) {
@@ -439,9 +500,5 @@ bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
         }
     }
     free_bodies(bodies, nbodies);
-    if (!env_bind(root->start, root->len, value)) {
-        snprintf(err, errlen, "too many names");
-        return false;
-    }
-    return true;
+    return eval_bind(head, lhs, value, err, errlen);
 }

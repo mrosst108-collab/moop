@@ -2,15 +2,15 @@
 
 Design notes for the surface language. The pipeline is lex
 (`src/lexer.{h,c}`) → parse (`src/parser.{h,c}`) → eval
-(`src/eval.{h,c}`). All four operators evaluate today; the status at the
+(`src/eval.{h,c}`). All five operators evaluate today; the status at the
 end says what does not.
 
 Guiding principle: **minimalism through synergy and orthogonality** —
-one grammar rule, four operators with one non-overlapping job each, and
+one grammar rule, five operators with one non-overlapping job each, and
 every construct must compound with the machine model rather than sit
 beside it.
 
-## The four relational operators
+## The relational operators
 
 Words are the canonical spellings (Quorum's evidence: words read better
 than symbols, especially for newcomers); the arrows are exact aliases —
@@ -25,6 +25,7 @@ messages.
 | `mirrors` | `<->` | bijection | symmetric | system (reversible) |
 | `is` | — | identity | asymmetric | binding |
 | `a` / `an` | — | birth | prefix | generation (the bridge) |
+| `'s` | — | possession: the chain a message names, unrun | asymmetric | user |
 
 `mirrors` earns its name: every bijection form is an involution, so
 mirroring twice restores. The arrows wear the same information behavior
@@ -59,9 +60,11 @@ in their shape — the two-layer model surfacing in the syntax:
   the natural word rather than a symbol (naturalism: `is` reads aloud).
   Asymmetric: the name becomes a way to reach the thing; the thing is not
   altered and does not refer back. `is` is identity, not equality-testing.
-  Two designator shapes, one meaning ("the left now denotes the right"):
+  Three designator shapes, one meaning ("the left now denotes the right"):
   - `name is chain` — the right side evaluates now; the name denotes the
     value.
+  - `receiver's message is chain` — giving. A name for a slot: the right
+    side evaluates now, and must yield a chain (see the possessive below).
   - `receiver -> message is chain` — teaching. The right side is NOT
     evaluated; it is stored as a chain and evaluated at each send,
     addressed to the receiver (so delegated sends answer from the
@@ -124,6 +127,13 @@ medium — nothing user-facing lives on the tapes:
 The layer discipline is untouched: the two homoiconicities never share a
 substrate, and the bridge shape (reversible effect inside, observation
 outside) remains the only crossing.
+
+## Reading and giving chains: the possessive
+
+`dog ask size` runs a chain; `dog's size` is the chain. `cat's size is
+dog's size` gives it to `cat`, where it answers for `cat`. Reading uses
+the same lookup as asking, never touches the tapes, and yields a value
+that prints as source. The derivation is in `docs/reflection.md`.
 
 ## Blocks (pythonic whitespace)
 
@@ -195,7 +205,7 @@ A-loops: values 0..255.
 
 Not implemented, and honestly erroring: number↔number bijections
 (general invertible functions — `celsius <-> fahrenheit` — remain the
-open design work), reflection (reading a taught chain back as a value).
+open design work), definitions nested inside blocks.
 
 ## Decisions
 
@@ -209,6 +219,7 @@ open design work), reflection (reading a taught chain back as a value).
   code is data on tapes; nothing user-facing on the tapes (see above).
 - No receiver keyword: headless chains address the receiver; the top
   level's receiver is the world (see above).
+- The possessive names a chain; `ask` runs it (see above).
 - No creation word: the indefinite article births; `is` + article
   introduces, `is` alone aliases (see above).
 
@@ -219,9 +230,8 @@ open design work), reflection (reading a taught chain back as a value).
   into definable bijections is the next design step.
 - Whether inheritance interacts with `<->` (bijective inheritance would be
   strange — flag if it ever seems tempting).
-- Reflection: `is` stores chains as data, but the surface language
-  cannot yet read one back (quote a chain, inspect a body, rewrite a
-  teaching programmatically). The data is there; the mirror is missing.
-  `docs/reflection.md` proposes one.
+- Reflection beyond the possessive: building chains piece by piece,
+  comparing them, listing what a proto was taught, quoting a chain
+  without teaching it first.
 - String and boolean literal forms; whether the logic operator words
   (and, or, nand, nor, xor) are keywords or ordinary messages.

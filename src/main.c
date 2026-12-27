@@ -74,6 +74,12 @@ static void print_value(const MoopValue *v)
     case MOOP_VAL_NUMBER: printf("%ld\n", v->number);              break;
     case MOOP_VAL_BOOL:   printf(v->truth ? "true\n" : "false\n"); break;
     case MOOP_VAL_PROTO:  printf("a proto\n");                     break;
+    case MOOP_VAL_CHAIN:
+        for (size_t i = 0; i < v->chain->count; i++) {
+            moop_ast_print(v->chain->lines[i], stdout);
+            putchar('\n');
+        }
+        break;
     }
 }
 
@@ -83,7 +89,7 @@ static bool collect_block(Reader *r, const MoopAst *head_src)
 {
     char line[1024];
     char err[128];
-    MoopAst *bodies[16];
+    MoopAst *bodies[MOOP_CHAIN_MAX];
     size_t n = 0;
     unsigned long opened = r->line;
     ReadResult got;

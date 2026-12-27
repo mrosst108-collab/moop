@@ -49,10 +49,10 @@ compilers such as GCC 13 — the Makefile detects which one to use).
 
 ## Status
 
-The first slice of the language runs. Four relational operators — `->`
-message passing, `<-` lineage, `<->` bijection, `is` naming (see
-[docs/syntax.md](docs/syntax.md)) — whose shapes mirror the machine:
-one-way arrows forget, the two-way arrow is reversible.
+The first slice of the language runs. Five relational operators — `->`
+message passing, `<-` lineage, `<->` bijection, `'s` possession, `is`
+naming (see [docs/syntax.md](docs/syntax.md)). The arrows' shapes mirror
+the machine: one-way arrows forget, the two-way arrow is reversible.
 
 ```
 moop> animal is a world
@@ -88,6 +88,10 @@ is birth: `cat is an animal` introduces a new proto generated from
 exactly the identity/membership distinction English draws. There is no
 creation keyword. A trailing `is` opens an indented block; a blank line
 closes it.
+
+The possessive reads code back: `dog ask mood` runs a message, while
+`dog's mood` is the chain behind it, and `cat's mood is dog's mood` gives
+that chain to `cat` (see [docs/reflection.md](docs/reflection.md)).
 
 Prototype-based OOP works: teach a message with `receiver -> message is
 chain` (the body is stored as a chain — code as data — and runs at each

@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.8.0" "$("$BIN" --version)"
+check "--version prints version" "moop 0.9.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
@@ -109,6 +109,50 @@ check "the repl survives an overlong line" "1" "$(printf '%s\n42\nquit\n' "$long
 check "a missing file is reported" "error: cannot open $TMP/none: No such file or directory
 exit 1" "$(status "$BIN" "$TMP/none")"
 check "a directory is not a program" "exit 1" "$(status "$BIN" "$TMP" | tail -1)"
+
+# reflection: asking runs a chain, the possessive names it
+D='dog is a world\ndog ask size is ask value\n'
+check "the possessive reads a chain without running it" "ask value
+exit 0" "$(run "${D}dog's size\n")"
+F='dog is a world\ndog ask flip is ask maybe\n'
+check "reading leaves the tapes alone" "$(run "${F}dog ask flip\ndog ask flip\ndog ask value\n")" "$(run "${F}x is dog's flip\ndog ask flip\nx is dog's flip\ndog ask flip\nx is dog's flip\ndog ask value\n")"
+check "reading follows the lineage, as asking does" "ask value
+exit 0" "$(run "${D}rex is a dog\nrex's size\n")"
+check "a given chain answers for its new receiver" "$(run "${D}cat is a world\ncat ask value\n")" "$(run "${D}cat is a world\ncat's size is dog's size\ncat ask size\n")"
+check "giving shadows, and never changes the ancestor" "7
+ask value
+7
+exit 0" "$(run "${D}cat is a world\ncat ask size is 7\nrex is a dog\nrex's size is cat's size\nrex's size\ndog's size\nrex ask size\n")"
+check "a chain already read survives re-teaching" "ask value
+9
+ask value
+exit 0" "$(run "${D}cat is a world\ncat's size is dog's size\nold is dog's size\ndog ask size is 9\nold\ndog's size\ncat's size\n")"
+check "a block is read and given whole" "ask maybe
+42
+42
+exit 0" "$(run "dog is a world\ndog ask mood is\n    ask maybe ; stir\n    42\n\ncat is a world\ncat's mood is dog's mood\ncat's mood\ncat ask mood\n")"
+check "a possessive block gives its last value" "ask value
+exit 0" "$(run "${D}cat is a world\ncat's size is\n    1\n    dog's size\n\ncat's size\n")"
+check "the possessive may be headless" "7
+exit 0" "$(run "ask size is 7\n's size\n")"
+run "${D}dog ask m is\n    a dog -> size -> x\n    an dog <- world <-> 5\n    <- dog\n    's size\n    dog's size ask 007\n\ndog's m\n" > "$TMP/printed"
+check "chains print as source, in words" "a dog ask size ask x
+an dog inherits world mirrors 5
+inherits dog
+'s size
+dog's size ask 007
+exit 0" "$(cat "$TMP/printed")"
+lines=$(sed '/^exit/d; s/^/    /' "$TMP/printed")
+check "printed chains teach back to themselves" "$(cat "$TMP/printed")" "$(run "${D}dog ask m is\n$lines\n\ndog's m\n")"
+refuse() { check "$1" "t.moop:3: error: $2
+exit 1" "$(run "${D}$3\n")"; }
+refuse "only chains can be given" "only a chain can be given; to teach an answer, say: ask size is ..." "dog's size is 9"
+refuse "innate messages have no chain" "value is innate: it has no chain" "dog's value"
+refuse "innate messages cannot be given" "maybe is innate" "dog's maybe is dog's size"
+refuse "untaught messages have no chain" 'nothing in the lineage was taught "tail"' "dog's tail"
+refuse "chains are not asked" "only protos host messages (yet)" "dog's size ask value"
+refuse "chains are not mirrored" "a bijection relates a value and a body, or two bodies" "dog's size mirrors dog"
+refuse "other apostrophes are still errors" "unexpected character '''" "dog'size"
 
 # honesty: what is not implemented says so
 check "oversized values are refused, not truncated" "error: an 8-cell loop carries at most 255" "$(printf 'c is a world\n256 <-> c\nquit\n' | "$BIN" 2>&1 >/dev/null)"

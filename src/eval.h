@@ -19,6 +19,8 @@
  *                   x's taught and hosted tables (delegating)
  *   child <- parent lineage predicate: true iff parent is child's
  *                   birth-fixed delegation parent
+ *   x's message     the chain that asking would run, unrun; on the left
+ *                   of `is`, gives x a chain
  *   x <-> y         gate-backed involutions: value deposit / body
  *                   exchange; applying the same one twice is identity
  *
@@ -30,13 +32,28 @@ typedef enum {
     MOOP_VAL_NUMBER,
     MOOP_VAL_BOOL,
     MOOP_VAL_PROTO,
+    MOOP_VAL_CHAIN,
 } MoopValueKind;
 
+/* A taught body as a value: a sequence of chains, one per line, whose
+ * last value answers. Immutable once made, so protos and names share it
+ * freely, and kept for the session, so it never dangles. */
+#define MOOP_CHAIN_MAX 16
+
+typedef struct MoopChain {
+    MoopAst *lines[MOOP_CHAIN_MAX]; /* owned deep copies */
+    size_t count;
+    struct MoopChain *next;         /* every chain of the session */
+} MoopChain;
+
 typedef struct {
-    long number;
-    MoopProto *proto;
+    union {
+        long number;
+        bool truth;
+        MoopProto *proto;
+        const MoopChain *chain;
+    };
     MoopValueKind kind;
-    bool truth;
 } MoopValue;
 
 void moop_eval_init(void);

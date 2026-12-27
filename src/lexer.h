@@ -11,6 +11,8 @@
  *   mirrors   <->  bijection            (symmetric: an involution —
  *                                        mirroring twice restores)
  *   is             asymmetric identity  (the name becomes the thing)
+ *   's             possession           (the chain a message names, read
+ *                                        without running it)
  *   a / an         birth                (the indefinite article: `a dog`
  *                                        is a NEW proto generated from
  *                                        dog, exactly as in English)
@@ -27,6 +29,7 @@ typedef enum {
     MOOP_TOK_SEND,     /* ->  */
     MOOP_TOK_INHERIT,  /* <-  */
     MOOP_TOK_BIJECT,   /* <-> */
+    MOOP_TOK_POSSESS,  /* 's  */
     MOOP_TOK_IS,       /* is  */
     MOOP_TOK_ARTICLE,  /* a, an */
     MOOP_TOK_END,      /* end of input */
