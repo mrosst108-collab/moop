@@ -288,6 +288,9 @@ that fires into both.
   pruned while a program runs (`model.md`).
 - **Two memories, two logics.**
   - Gates act on the tapes; ordinary logic acts on values in memory.
+  - Reversibility belongs to the tapes. Naming and teaching change
+    ordinary memory, and are not reversible: a new binding or teaching
+    replaces the old one, which is not kept.
   - They meet in one shape only: a reversible effect inside, an
     observation outside. `maybe` is that bridge.
   - `maybe` is not random. On the current wiring, a draw agrees with the
