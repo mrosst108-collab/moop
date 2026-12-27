@@ -155,6 +155,25 @@ will have changed), so pruning trades never-yet-used information for a
 smaller live state; and marks are a conservative, monotone approximation
 (stepping backward also marks).
 
+## Freeing bodies
+
+A session frees a body, with what it was taught, once no name leads to
+it, directly or through a descendant's lineage. Nothing can address such
+a body again, so no answer changes.
+
+- **It is not pruning.** Pruning clears cells inside a living body and can
+  be seen by a program. Freeing leaves every reachable body's cells as
+  they are, and touches no tape through the core.
+- **It belongs to the interpreter, not the language.** No program can ask
+  for it, and no answer shows it. Only the limit of 128 teachings differs:
+  it counts teachings that can still be asked, not every one ever made.
+- **It happens between statements only,** once the number of bodies has
+  doubled or the table of teachings is full. One statement that births
+  many protos holds them all until it ends.
+- **`world` is never freed,** and an ancestor lives as long as any named
+  descendant. A teaching keeps nothing alive: its chains refer to things
+  by name.
+
 ## Two memories, two logics
 
 moop segregates the machine into layers that must not blur:
@@ -250,7 +269,7 @@ delegation trees) → protos all the way down.
 ## What the core is, and what a program reaches
 
 The sections above describe the substrate. This one says how much of it
-a moop program can use in 0.10.1, so that a property of the machine is
+a moop program can use in 0.10.2, so that a property of the machine is
 not read as a feature of the language. Each statement was checked
 against the interpreter on 2026-11-24.
 
@@ -288,7 +307,7 @@ where they lie.
 
 **What a session does not use.** The interpreter calls none of
 `moop_core_step_back`, `moop_core_prune`, `moop_core_run` and
-`moop_core_epoch`; `tests/test_core.c` exercises them. So in 0.10.1:
+`moop_core_epoch`; `tests/test_core.c` exercises them. So in 0.10.2:
 
 - **No moop program can run a body backward.** The round trip, the
   birth undone in the trace and "undo the reversible steps and the
@@ -311,7 +330,7 @@ shared trace holds to this one.
 
 **What a draw can be used for.** A draw is a truth value. A program can
 print it, name it, compare it with `equals` and combine it with the
-logic words. Nothing in 0.10.1 chooses what runs next from a truth
+logic words. Nothing in 0.10.2 chooses what runs next from a truth
 value, so a draw cannot steer a program. With the measurements below,
 that bounds what `maybe` is for today. A derivation of choice is
 drafted for ruling in `docs/choice.md`; nothing in it is adopted.
@@ -419,7 +438,7 @@ homoiconicity; it bounds what draws may be used for.
   compile to tape states. What remains open is whether the tapes can be
   programmed at all (above).
 - Whether a session should prune its bodies, and whether a program
-  should be able to run a body backward. Neither happens in 0.10.1
+  should be able to run a body backward. Neither happens in 0.10.2
   (above). A prune would be visible to a program, since it clears the
   unmarked cells of loop A, which `value` reads. Measured on the
   interpreter's world (`docs/comparisons/experiments/prune_visible.c`):

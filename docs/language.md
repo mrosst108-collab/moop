@@ -1,6 +1,6 @@
-# The moop language (version 0.10.1)
+# The moop language (version 0.10.2)
 
-This describes moop as it stands in 0.10.1, for someone who wants to
+This describes moop as it stands in 0.10.2, for someone who wants to
 read or write it. The reasons behind each decision are in `syntax.md`,
 `arguments.md` and `foundations.md`. The machine underneath is in
 `model.md`. The method that admits or removes a feature is in
@@ -284,7 +284,7 @@ that fires into both.
 - **What a program reaches of this.** These are properties of the
   machine, shown by its C tests. A program reaches the machine through
   births, `ask maybe`, `ask value` and `mirrors`, and through nothing
-  else. In 0.10.1 a program cannot run a body backward, and no body is
+  else. In 0.10.2 a program cannot run a body backward, and no body is
   pruned while a program runs (`model.md`).
 - **Two memories, two logics.**
   - Gates act on the tapes; ordinary logic acts on values in memory.

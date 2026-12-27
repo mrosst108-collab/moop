@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.10.1" "$("$BIN" --version)"
+check "--version prints version" "moop 0.10.2" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 # Artifact identity only: the copy of the wiring-1 trace kept by the related
 # Selvage tree is moop's file, byte for byte. This runs neither language;
@@ -221,5 +221,9 @@ check "a directory exits 1" "1" "$("$BIN" $T >/dev/null 2>&1 && echo 0 || echo $
 check "moop runs one file" "error: moop runs one file" "$("$BIN" $P/lineage.moop $P/lineage.moop 2>&1)"
 check "an unknown option is reported" "error: unknown option --help" "$("$BIN" --help 2>&1)"
 check "bytes that do not print are named by code" "error: unexpected byte 0xC3" "$(printf 'x \303\251\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+
+# reclaiming (docs/model.md): what no name leads to is freed
+check "teachings of forgotten protos do not fill the table" "7" "$({ i=0; while [ $i -lt 300 ]; do printf 'p is a world\np ask m is 7\n'; i=$((i+1)); done; printf 'p ask m\n'; } > $T/reclaim.moop; "$BIN" $T/reclaim.moop 2>&1)"
+check "teachings that can still be asked do fill it" "$T/reclaim.moop:129: error: too many teachings" "$({ i=0; while [ $i -lt 129 ]; do printf 'world ask m%s is 7\n' $i; i=$((i+1)); done; } > $T/reclaim.moop; "$BIN" $T/reclaim.moop 2>&1)"
 
 exit $fail

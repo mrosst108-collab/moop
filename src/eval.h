@@ -47,7 +47,13 @@ bool moop_value_equal(MoopValue a, MoopValue b);
 
 void moop_eval_init(void);
 
-/* Evaluate one parsed line. On success returns true; *quiet is set for
+/* Born bodies held now, whether or not a name still leads to them. */
+size_t moop_eval_bodies(void);
+
+/* Bodies that no name leads to are freed between statements, so a proto
+ * in *out is good only until the next evaluation.
+ *
+ * Evaluate one parsed line. On success returns true; *quiet is set for
  * definitions (which print nothing). On failure returns false with a
  * message (no "error: " prefix) in err. */
 bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
