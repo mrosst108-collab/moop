@@ -1,5 +1,10 @@
+#define _POSIX_C_SOURCE 200809L
+#include <signal.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
+#include <sys/wait.h>
+#include <unistd.h>
 #include "actor.h"
 #include "encode.h"
 #include "gates.h"
@@ -145,6 +150,46 @@ static void test_maybe(void)
           "maybe's effect on system memory is fully reversible");
 }
 
+/* A failed assertion aborts, so each misuse runs in a child process. */
+static bool aborts(void (*misuse)(void))
+{
+    fflush(stdout);
+    pid_t pid = fork();
+    if (pid < 0)
+        return false;
+    if (pid == 0) {
+        close(STDERR_FILENO);
+        misuse();
+        _exit(0);
+    }
+    int status;
+    return waitpid(pid, &status, 0) == pid
+        && WIFSIGNALED(status) && WTERMSIG(status) == SIGABRT;
+}
+
+static void init_core(size_t len_a, size_t len_b, bool prune_then_back)
+{
+    bool a[8] = {0}, ma[8] = {0}, b[8] = {0}, mb[8] = {0};
+    MoopCore core;
+    moop_core_init(&core, a, ma, len_a, b, mb, len_b);
+    if (prune_then_back) {
+        moop_core_step(&core);
+        moop_core_prune(&core);
+        moop_core_step_back(&core);
+    }
+}
+
+static void shared_factor(void) { init_core(4, 6, false); }
+static void coprime(void) { init_core(5, 6, false); }
+static void back_past_prune(void) { init_core(5, 6, true); }
+
+static void test_admissibility(void)
+{
+    check(!aborts(coprime), "coprime loop lengths are accepted");
+    check(aborts(shared_factor), "loop lengths with a shared factor are refused");
+    check(aborts(back_past_prune), "stepping back past a prune is refused");
+}
+
 static void test_causal_pruning(void)
 {
     /* one firing, then prune: the causal web survives, inert bits go */
@@ -250,6 +295,18 @@ static void test_encoding(void)
     moop_encode_xor(&core, 5);
     check(moop_decode(&core) == 0, "encoding is self-inverse");
 
+    /* `mirrors 0` is the identity idiom: it must change no cell and no
+     * mark, so that answering with the receiver leaves the body as it was */
+    bool ca[8], cm[8], cb[13], cmb[13];
+    size_t head_a = core.a.head, head_b = core.b.head;
+    memcpy(ca, a, sizeof a); memcpy(cm, ma, sizeof ma);
+    memcpy(cb, b, sizeof b); memcpy(cmb, mb, sizeof mb);
+    moop_encode_xor(&core, 0);
+    check(memcmp(ca, a, sizeof a) == 0 && memcmp(cm, ma, sizeof ma) == 0 &&
+          memcmp(cb, b, sizeof b) == 0 && memcmp(cmb, mb, sizeof mb) == 0 &&
+          core.a.head == head_a && core.b.head == head_b,
+          "depositing 0 changes no cell, no mark and no head");
+
     bool xa[8] = {0}, xb[13] = {0}, mxa[8], mxb[13];
     MoopCore other;
     moop_core_init(&other, xa, mxa, 8, xb, mxb, 13);
@@ -333,6 +390,105 @@ static void test_proto_generation(void)
           "generating costs the generator nothing irreversible");
 }
 
+/* Wiring 1, pinned. tests/tape_vectors.txt is a trace of the tape that a
+ * second implementation (Selvage's CcnotTape, see docs/model.md) must
+ * reproduce byte for byte, so it is written in that implementation's
+ * output format. A deliberate wiring change regenerates it: the trace
+ * this run produced is left in build/tape_vectors.txt on a mismatch. */
+static char trace[8192];
+static size_t trace_len;
+
+static void trace_line(const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    int n = vsnprintf(trace + trace_len, sizeof trace - trace_len, fmt, ap);
+    va_end(ap);
+    if (n > 0)
+        trace_len += (size_t)n;
+    if (trace_len >= sizeof trace)
+        trace_len = sizeof trace - 1;
+}
+
+static void trace_tape(const MoopCore *core)
+{
+    trace_line("CcnotTape([");
+    for (size_t k = 0; k < core->a.len; k++)
+        trace_line("%s%d", k ? ", " : "", core->a.cells[k]);
+    trace_line("], [");
+    for (size_t k = 0; k < core->b.len; k++)
+        trace_line("%s%d", k ? ", " : "", core->b.cells[k]);
+    trace_line("], %zu, %zu)\n", core->a.head, core->b.head);
+}
+
+static void test_wiring_1_trace(void)
+{
+    /* 8- and 13-cell tapes, the interpreter's body size */
+    bool a[8], b[13], ma[8], mb[13];
+    for (int k = 0; k < 8; k++)
+        a[k] = (k * k + 1) % 2;
+    for (int k = 0; k < 13; k++)
+        b[k] = ((k * 5) / 3 + 1) % 2;
+    bool a0[8], b0[13];
+    memcpy(a0, a, sizeof a0);
+    memcpy(b0, b, sizeof b0);
+
+    MoopProto parent = { .parent = NULL, .facing = MOOP_FACING_USER };
+    moop_core_init(&parent.core, a, ma, 8, b, mb, 13);
+    trace_len = 0;
+    trace_tape(&parent.core);
+
+    /* 40 draws */
+    for (int k = 0; k < 40; k++)
+        trace_line("%d\n", moop_maybe(&parent.core));
+    trace_tape(&parent.core);
+
+    /* a birth, through the real generation path */
+    bool ca[8], cb[13], mca[8], mcb[13];
+    MoopProtoMessage table[1];
+    MoopProto child;
+    size_t a_head = parent.core.a.head, b_head = parent.core.b.head;
+    memcpy(a0, a, sizeof a0);
+    memcpy(b0, b, sizeof b0);
+    moop_proto_generate(&parent, &child, ca, mca, 8, cb, mcb, 13, table, 1);
+    trace_tape(&parent.core);
+    trace_tape(&child.core);
+
+    /* 20 draws from the child */
+    for (int k = 0; k < 20; k++)
+        trace_line("%d\n", moop_maybe(&child.core));
+    trace_tape(&child.core);
+
+    /* the birth undone: the parent steps back one tick per seeded cell */
+    for (int k = 0; k < 8 + 13; k++)
+        moop_core_step_back(&parent.core);
+    trace_tape(&parent.core);
+    check(memcmp(a, a0, sizeof a0) == 0 && memcmp(b, b0, sizeof b0) == 0 &&
+          parent.core.a.head == a_head && parent.core.b.head == b_head,
+          "wiring 1: undoing a birth restores the parent");
+
+    static char expected[sizeof trace];
+    FILE *f = fopen("tests/tape_vectors.txt", "rb");
+    if (f == NULL) {
+        check(false, "wiring 1: tests/tape_vectors.txt opens "
+                     "(run from the repository root)");
+        return;
+    }
+    size_t n = fread(expected, 1, sizeof expected, f);
+    fclose(f);
+    bool same = n == trace_len && memcmp(expected, trace, n) == 0;
+    check(same, "wiring 1: the tape reproduces tests/tape_vectors.txt "
+                "(the trace a second implementation must match)");
+    if (!same) {
+        FILE *out = fopen("build/tape_vectors.txt", "wb");
+        if (out != NULL) {
+            fwrite(trace, 1, trace_len, out);
+            fclose(out);
+            printf("     this run's trace is in build/tape_vectors.txt\n");
+        }
+    }
+}
+
 static void test_lexer(void)
 {
     MoopLexer lx;
@@ -388,7 +544,7 @@ static void test_lexer(void)
 static void test_parser(void)
 {
     MoopAst ast;
-    char err[64];
+    char err[MOOP_ERR_MAX];
 
     check(moop_parse("x is p -> q -> r", &ast, err, sizeof err),
           "a definition of a pipeline parses");
@@ -429,6 +585,74 @@ static void test_parser(void)
     check(!moop_parse("a ask maybe", &ast, err, sizeof err),
           "the article must be followed by a name");
 
+    /* messages that take something: a word in operator position */
+    check(moop_parse("box add 5", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_TELL &&
+              ast.nodes[ast.root].len == 3 &&
+              ast.nodes[ast.nodes[ast.root].left].kind == MOOP_NODE_WORD &&
+              ast.nodes[ast.nodes[ast.root].right].kind == MOOP_NODE_NUMBER,
+          "a word in operator position is a message with one argument");
+    check(moop_parse("box add 5 x 7", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_TELL &&
+              ast.nodes[ast.root].start[0] == 'x' &&
+              ast.nodes[ast.nodes[ast.root].left].kind == MOOP_NODE_TELL,
+          "box add 5 x 7 is a pipeline, not two arguments");
+    check(!moop_parse("box add 5 6", &ast, err, sizeof err) &&
+              strstr(err, "would be a second") != NULL,
+          "box add 5 6 is refused as a second argument");
+    check(!moop_parse("box add 5 x", &ast, err, sizeof err) &&
+              strstr(err, "would be a second") != NULL,
+          "box add 5 x is refused as a second argument");
+    check(!moop_parse("box add", &ast, err, sizeof err),
+          "a message in operator position needs its argument");
+    check(!moop_parse("box ask add 5", &ast, err, sizeof err) &&
+              strstr(err, "ask sends a message that takes nothing") != NULL,
+          "ask gives nothing: the form box ask add 5 is refused");
+    check(!moop_parse("ask add n", &ast, err, sizeof err) &&
+              strstr(err, "cannot give its own receiver") != NULL,
+          "a body cannot give its own receiver something");
+    check(moop_parse("box add n is mirrors n", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_IS &&
+              ast.nodes[ast.nodes[ast.root].left].kind == MOOP_NODE_TELL &&
+              ast.nodes[ast.nodes[ast.nodes[ast.root].left].right].kind ==
+                  MOOP_NODE_WORD,
+          "a teaching names what its message takes");
+    check(!moop_parse("box add 5 is 3", &ast, err, sizeof err),
+          "what a message takes is named by a word, not a value");
+    /* value literals (Stage 2): read when the line is read */
+    check(moop_parse("-9/5", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_NUMBER &&
+              ast.nodes[ast.root].len == 4,
+          "a signed fraction is one number literal");
+    check(moop_parse("box add -5", &ast, err, sizeof err) &&
+              ast.nodes[ast.nodes[ast.root].right].kind == MOOP_NODE_NUMBER,
+          "a negative literal can be an argument");
+    check(moop_parse("x ask y -> z", &ast, err, sizeof err),
+          "a minus sign before > is still the arrow");
+    check(!moop_parse("5/0", &ast, err, sizeof err) &&
+              strstr(err, "denominator of 0") != NULL,
+          "a literal that is not a number is refused when read");
+    check(moop_parse("true", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_TRUTH &&
+              moop_parse("false", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_TRUTH,
+          "true and false are truth literals");
+    check(!moop_parse("true is 5", &ast, err, sizeof err) &&
+              strstr(err, "not a name") != NULL,
+          "a truth literal cannot be bound");
+    check(moop_parse("trueish is 5", &ast, err, sizeof err),
+          "a word that begins like a truth literal is a name");
+
+    check(moop_parse("x and y", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_TELL,
+          "the logic words are messages, not reserved operators");
+    check(moop_parse("and is 5", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_IS,
+          "a logic word can still be a name");
+    check(moop_parse("c inherits world", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_INHERIT,
+          "reserved operator words are not messages");
+
     check(moop_parse("dog ask mood is", &ast, err, sizeof err) &&
               ast.nodes[ast.root].kind == MOOP_NODE_IS &&
               ast.nodes[ast.root].right == -1,
@@ -453,6 +677,7 @@ int main(void)
     test_counter_rotation();
     test_gate_computes();
     test_reversibility();
+    test_admissibility();
     test_causal_pruning();
     test_auto_prune_epoch();
     test_irreversible_logic();
@@ -461,5 +686,6 @@ int main(void)
     test_encoding();
     test_actor();
     test_proto_generation();
+    test_wiring_1_trace();
     return failures;
 }

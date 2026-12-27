@@ -3,6 +3,7 @@
 
 #include <stdbool.h>
 #include <stddef.h>
+#include "number.h"
 #include "parser.h"
 #include "proto.h"
 
@@ -32,12 +33,17 @@ typedef enum {
     MOOP_VAL_PROTO,
 } MoopValueKind;
 
+/* The value kinds and their one equality (docs/foundations.md, F9, U4):
+ * numbers are exact rationals, compared exactly; truths by truth value;
+ * protos by identity, never by structure. Different kinds are unequal. */
 typedef struct {
-    long number;
-    MoopProto *proto;
     MoopValueKind kind;
+    MoopNumber number;
     bool truth;
+    MoopProto *proto;
 } MoopValue;
+
+bool moop_value_equal(MoopValue a, MoopValue b);
 
 void moop_eval_init(void);
 
@@ -51,8 +57,10 @@ bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
  * inline body (root IS node with right == -1); `bodies` are the block's
  * lines, one parsed chain each. Takes ownership of `bodies` in every
  * outcome. Teaching designators store the sequence; name designators
- * evaluate it now and bind the last value. Definitions are quiet. */
+ * evaluate it now and bind the last value. Definitions are quiet.
+ * On failure *at is the index of the body line that failed, or nbodies
+ * when the failure is the head's (at may be NULL). */
 bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
-                     char *err, size_t errlen);
+                     size_t *at, char *err, size_t errlen);
 
 #endif

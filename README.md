@@ -22,27 +22,52 @@ both loops, so there is no designated program tape — code rewrites code —
 while every tick remains exactly invertible. The system is causally closed:
 running any state backward recovers the program that produced it.
 
-The loops auto-prune: cells that stay causally unrelated to the rest of the
+The loops can prune: cells that stay causally unrelated to the rest of the
 state through a full alignment cycle are discarded at the epoch boundary —
 the machine's single, explicit act of forgetting.
+
+**These are properties of the core, shown by its C tests.** A moop
+program reaches the core through four things only: births, `maybe`,
+`value` and `mirrors`. In 0.10.1 it cannot run a body backward, and no
+body is pruned during a session. The core is also one fixed circuit
+applied again and again: CCNOT is a universal gate, but it has not been
+shown that this machine can be programmed.
+[docs/model.md](docs/model.md) says what the core is and what a program
+reaches.
 
 Around that core sit two segregated memory systems with matching operator
 layers: gate-based system memory driven by reversible operators (NOT, CNOT,
 CCNOT, SWAP), and conventional user-facing RAM driven by irreversible ones
 (AND, OR, NAND, NOR, XOR, MAYBE). MAYBE is the one bridge between the
-layers: an unpredictable-looking but replayable truth value drawn from the
-reversible core. See [docs/model.md](docs/model.md) for the wiring and open
-design questions.
+layers: a deterministic, replayable observation of the reversible core,
+and not a source of randomness. See [docs/model.md](docs/model.md) for
+the wiring and open design questions.
+
+**The language, described:** [docs/language.md](docs/language.md), a
+single readable description of moop 0.10.1, whose examples all run as
+written.
 
 ## Building
 
 ```sh
 make        # builds build/moop
 make test   # runs the smoke tests
-build/moop            # starts the REPL
-build/moop prog.moop  # runs a file
 make clean
 ```
+
+```sh
+./build/moop                           # the REPL
+./build/moop tests/programs/pets.moop  # run a file
+```
+
+Numbers are exact rationals (`9/5`, `-7`), and `true` and `false` are
+literals; `2/3 equals 4/6` is `true`. Arithmetic is ratified, not yet
+built.
+
+A file is a session without the banner and the prompts: each statement
+that is not a definition prints its value. A file stops at its first
+error, named by file and line, and exits with status 1. A line that
+begins with `;` is a comment; it leaves an open block open.
 
 Requires a C compiler with C23 support (`-std=c23`, or `-std=c2x` on older
 compilers such as GCC 13 — the Makefile detects which one to use).
@@ -89,6 +114,22 @@ exactly the identity/membership distinction English draws. There is no
 creation keyword. A trailing `is` opens an indented block; a blank line
 closes it.
 
+Messages can take something (0.8.0): the message stands where an
+operator stands, and the teaching names what it takes.
+
+```
+moop> box is a world
+moop> box add n is mirrors n
+moop> box ask value
+181
+moop> box add 5 ask value
+176
+moop> c is a world
+moop> t is c inherits world
+moop> t and t
+true
+```
+
 Prototype-based OOP works: teach a message with `receiver -> message is
 chain` (the body is stored as a chain — code as data — and runs at each
 send addressed to the receiver — headless chains like `ask maybe` speak to it), delegate up the lineage,
@@ -101,3 +142,9 @@ involution — the same `<->` twice is the identity (5 XOR-deposited onto
 181 gives 176; deposited again, 181 returns). General invertible
 functions under `<->` are the next open problem, and the interpreter
 says so rather than pretending.
+
+## Licence
+
+MIT (`LICENSE`): anyone may use, change and share moop, keeping the
+copyright and licence notice. `related/selvage` carries its own
+`LICENSE`, with the same terms.
