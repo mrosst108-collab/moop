@@ -2,8 +2,8 @@
 
 Design notes for the surface language. The pipeline is lex
 (`src/lexer.{h,c}`) → parse (`src/parser.{h,c}`) → eval
-(`src/eval.{h,c}`). `is`, `->`, and `<-` evaluate today (see status at
-the end); `<->` does not, and says so.
+(`src/eval.{h,c}`). All four operators evaluate today; the status at the
+end says what does not.
 
 Guiding principle: **minimalism through synergy and orthogonality** —
 one grammar rule, four operators with one non-overlapping job each, and
@@ -65,8 +65,8 @@ in their shape — the two-layer model surfacing in the syntax:
   - `receiver -> message is chain` — teaching. The right side is NOT
     evaluated; it is stored as a chain and evaluated at each send,
     addressed to the receiver (so delegated sends answer from the
-    receiver's own body). Re-teaching replaces the chain. `generate` and
-    `maybe` are innate and cannot be redefined — the interpreter says so.
+    receiver's own body). Re-teaching replaces the chain. `maybe` and
+    `value` are innate and cannot be redefined — the interpreter says so.
 
 ## Birth: the indefinite article (decided: no creation word)
 
@@ -103,8 +103,8 @@ animal ask mood is
 Inside a taught body the receiver is the object that was asked (even
 when the message was found on an ancestor). At the top level the
 receiver is the world: the REPL session is itself a body whose receiver
-is `world`, so `ask generate` at the prompt births a proto from the
-world. English drops the subject of imperatives; moop does the same.
+is `world`, so `ask maybe` at the prompt observes the world's own body.
+English drops the subject of imperatives; moop does the same.
 
 Known, accepted losses (revisit when messages take arguments): the
 receiver cannot appear as the right operand of `inherits`, and a body
@@ -135,7 +135,7 @@ animal ask mood is
     ask maybe
 
 treasure is
-    world ask generate
+    a world
     42
 ```
 
