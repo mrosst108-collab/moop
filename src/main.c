@@ -1,3 +1,4 @@
+#include <errno.h>
 #include <stdio.h>
 #include <string.h>
 #include "eval.h"
@@ -5,8 +6,59 @@
 #include "parser.h"
 
 /* Entry point for the moop interpreter.
- * The pipeline is lex -> parse -> eval; whatever a stage cannot do yet
- * is reported honestly (bijections, files) — nothing pretends to work. */
+ * The pipeline is lex -> parse -> eval, driven line by line. The REPL and
+ * a file are the same session read from two places: a body whose receiver
+ * is `world`. Only the prompts, the way out, and what an error means
+ * differ. Whatever a stage cannot do yet is reported honestly. */
+
+typedef struct {
+    FILE *in;
+    const char *path;   /* NULL at the REPL */
+    unsigned long line; /* lines read so far */
+} Reader;
+
+/* Report an error; a file also says where. Always returns false. */
+static bool complain(const Reader *r, unsigned long line, const char *msg)
+{
+    fflush(stdout); /* keep answers and errors in order */
+    if (r->path != NULL)
+        fprintf(stderr, "%s:%lu: ", r->path, line);
+    fprintf(stderr, "error: %s\n", msg);
+    return false;
+}
+
+typedef enum { READ_LINE, READ_END, READ_BAD } ReadResult;
+
+/* Read one whole line, without its ending. A line that does not fit is
+ * refused, never split in two. */
+static ReadResult read_line(Reader *r, const char *prompt, char *buf,
+                            int size)
+{
+    if (r->path == NULL) {
+        printf("%s", prompt);
+        fflush(stdout);
+    }
+    if (!fgets(buf, size, r->in)) {
+        if (!ferror(r->in))
+            return READ_END;
+        complain(r, r->line + 1, strerror(errno));
+        return READ_BAD;
+    }
+    r->line++;
+
+    size_t len = strcspn(buf, "\n");
+    if (buf[len] != '\n' && !feof(r->in)) {
+        int c;
+        while ((c = getc(r->in)) != '\n' && c != EOF)
+            ;
+        complain(r, r->line, "the line is too long");
+        return READ_BAD;
+    }
+    if (len > 0 && buf[len - 1] == '\r')
+        len--;
+    buf[len] = '\0';
+    return READ_LINE;
+}
 
 static void print_value(const MoopValue *v)
 {
@@ -19,125 +71,136 @@ static void print_value(const MoopValue *v)
 
 /* An `is` at the end of a line opens an indented block: the body
  * follows one chain per line and a blank line (or EOF) closes it. */
-static void collect_block(const MoopAst *head_src)
+static bool collect_block(Reader *r, const MoopAst *head_src)
 {
     char line[1024];
     char err[128];
     MoopAst *bodies[16];
     size_t n = 0;
+    unsigned long opened = r->line;
+    ReadResult got;
 
     /* the head's lexemes live in the caller's line buffer, which the
-     * loop below reuses — take an owned copy first */
+     * caller reuses — take an owned copy first */
     MoopAst *head = moop_ast_clone(head_src);
-    if (head == NULL) {
-        fprintf(stderr, "error: out of memory\n");
-        return;
-    }
+    if (head == NULL)
+        return complain(r, opened, "out of memory");
 
-    for (;;) {
-        printf("....> ");
-        fflush(stdout);
-        if (!fgets(line, sizeof line, stdin))
-            break;
-        line[strcspn(line, "\n")] = '\0';
-        if (line[strspn(line, " \t")] == '\0')
+    while ((got = read_line(r, "....> ", line, sizeof line)) == READ_LINE) {
+        const char *stmt = line + strspn(line, " \t");
+        if (*stmt == '\0')
             break; /* blank line closes the block */
-        if (line[0] != ' ' && line[0] != '\t') {
-            fprintf(stderr,
-                    "error: expected an indented line or a blank line\n");
+        if (stmt == line) {
+            complain(r, r->line, "expected an indented line or a blank line");
             goto out;
         }
         if (n == sizeof bodies / sizeof bodies[0]) {
-            fprintf(stderr, "error: the definition body is too long\n");
+            complain(r, r->line, "the definition body is too long");
             goto out;
         }
 
         MoopAst ast;
-        const char *stmt = line + strspn(line, " \t");
         if (!moop_parse(stmt, &ast, err, sizeof err)) {
-            fprintf(stderr, "error: %s\n", err);
+            complain(r, r->line, err);
             goto out;
         }
         if (ast.nodes[ast.root].kind == MOOP_NODE_IS) {
-            fprintf(stderr, "error: definitions cannot nest (yet)\n");
+            complain(r, r->line, "definitions cannot nest (yet)");
             goto out;
         }
         bodies[n] = moop_ast_clone(&ast);
         if (bodies[n] == NULL) {
-            fprintf(stderr, "error: out of memory\n");
+            complain(r, r->line, "out of memory");
             goto out;
         }
         n++;
     }
-
+    if (got == READ_BAD)
+        goto out;
     if (n == 0) {
-        fprintf(stderr, "error: the definition body is empty\n");
+        complain(r, opened, "the definition body is empty");
         goto out;
     }
-    if (!moop_eval_block(head, bodies, n, err, sizeof err))
-        fprintf(stderr, "error: %s\n", err);
+
+    bool ok = moop_eval_block(head, bodies, n, err, sizeof err);
+    if (!ok)
+        complain(r, opened, err);
     moop_ast_free(head);
-    return;
+    return ok;
 
 out:
     while (n > 0)
         moop_ast_free(bodies[--n]);
     moop_ast_free(head);
+    return false;
 }
 
-static void interpret(const char *line)
+static bool interpret(Reader *r, const char *line)
 {
     MoopAst ast;
     MoopValue value;
     bool quiet = false;
     char err[128];
 
-    if (!moop_parse(line, &ast, err, sizeof err)) {
-        fprintf(stderr, "error: %s\n", err);
-        return;
-    }
+    if (!moop_parse(line, &ast, err, sizeof err))
+        return complain(r, r->line, err);
     const MoopNode *root = &ast.nodes[ast.root];
-    if (root->kind == MOOP_NODE_IS && root->right == -1) {
-        collect_block(&ast);
-        return;
-    }
-    if (!moop_eval(&ast, &value, &quiet, err, sizeof err)) {
-        fprintf(stderr, "error: %s\n", err);
-        return;
-    }
+    if (root->kind == MOOP_NODE_IS && root->right == -1)
+        return collect_block(r, &ast);
+    if (!moop_eval(&ast, &value, &quiet, err, sizeof err))
+        return complain(r, r->line, err);
     if (!quiet)
         print_value(&value);
+    return true;
 }
 
-static void repl(void)
+/* Run a session to its end. The REPL survives errors, since someone is
+ * there to answer them; a file stops at the first one. */
+static bool session(Reader *r)
 {
+    bool repl = r->path == NULL;
     char line[1024];
-    printf("moop %s\n", MOOP_VERSION);
-    printf("type \"quit\" to leave\n");
-    for (;;) {
-        printf("moop> ");
-        fflush(stdout);
-        if (!fgets(line, sizeof line, stdin))
+    ReadResult got;
+
+    while ((got = read_line(r, "moop> ", line, sizeof line)) != READ_END) {
+        if (repl && got == READ_LINE && strcmp(line, "quit") == 0)
             break;
-        line[strcspn(line, "\n")] = '\0';
-        if (strcmp(line, "quit") == 0)
-            break;
-        if (line[strspn(line, " \t")] != '\0')
-            interpret(line);
+        bool ok = got == READ_LINE &&
+                  (line[strspn(line, " \t")] == '\0' || interpret(r, line));
+        if (!ok && (!repl || ferror(r->in)))
+            return false;
     }
+    return true;
 }
 
 int main(int argc, char **argv)
 {
-    if (argc > 1) {
+    Reader r = { .in = stdin };
+
+    if (argc > 2) {
+        fprintf(stderr, "usage: moop [file]\n");
+        return 1;
+    }
+    if (argc == 2) {
         if (strcmp(argv[1], "--version") == 0) {
             printf("moop %s\n", MOOP_VERSION);
             return 0;
         }
-        fprintf(stderr, "error: running files is not implemented yet\n");
-        return 1;
+        r.path = argv[1];
+        r.in = fopen(r.path, "r");
+        if (r.in == NULL) {
+            fprintf(stderr, "error: cannot open %s: %s\n", r.path,
+                    strerror(errno));
+            return 1;
+        }
+    } else {
+        printf("moop %s\n", MOOP_VERSION);
+        printf("type \"quit\" to leave\n");
     }
+
     moop_eval_init();
-    repl();
-    return 0;
+    bool ok = session(&r);
+    if (r.in != stdin)
+        fclose(r.in);
+    return ok ? 0 : 1;
 }

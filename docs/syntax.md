@@ -146,6 +146,20 @@ value. Unindented body lines, empty bodies, and nested definitions are
 refused with plain errors. The parser stays line-shaped — indentation
 is handled entirely by the reader.
 
+## Files
+
+`moop prog.moop` runs a file. A file is not a new concept: it is the
+same session as the REPL, read from disk — its receiver is `world`, bare
+chains print their answers, and blocks open and close the same way (the
+end of the file also closes one). Three things follow from nobody being
+at the prompt:
+
+- There are no prompts.
+- `quit` is the prompt's way out, not a word of the language, so in a
+  file it is an ordinary name. A file ends where it ends.
+- The first error stops the file, reported as `path:line: error: ...`
+  with exit status 1. Continuing would turn a mistake into an action.
+
 ## Lexical rules
 
 - Words: letters, digits, underscores; must start with a letter or
@@ -174,8 +188,7 @@ A-loops: values 0..255.
 
 Not implemented, and honestly erroring: number↔number bijections
 (general invertible functions — `celsius <-> fahrenheit` — remain the
-open design work), running files, reflection (reading a taught chain
-back as a value).
+open design work), reflection (reading a taught chain back as a value).
 
 ## Decisions
 
