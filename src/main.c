@@ -135,8 +135,14 @@ out:
     return false;
 }
 
+/* Interpret one top-level line. Indentation belongs to blocks, so an
+ * indented line here is a body line whose block has already closed. */
 static bool interpret(Reader *r, const char *line)
 {
+    if (line[0] == ' ' || line[0] == '\t')
+        return complain(r, r->line,
+                        "this line is indented, but no block is open");
+
     MoopAst ast;
     MoopValue value;
     bool quiet = false;
