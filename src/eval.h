@@ -33,10 +33,10 @@ typedef enum {
 } MoopValueKind;
 
 typedef struct {
-    MoopValueKind kind;
     long number;
-    bool truth;
     MoopProto *proto;
+    MoopValueKind kind;
+    bool truth;
 } MoopValue;
 
 void moop_eval_init(void);
