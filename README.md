@@ -39,6 +39,8 @@ design questions.
 ```sh
 make        # builds build/moop
 make test   # runs the smoke tests
+build/moop            # starts the REPL
+build/moop prog.moop  # runs a file
 make clean
 ```
 

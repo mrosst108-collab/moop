@@ -56,6 +56,7 @@ make          # build the interpreter to build/moop
 make test     # build, then run tests/run_tests.sh against build/moop
 make clean    # remove build/
 ./build/moop            # start the REPL ("quit" exits)
+./build/moop prog.moop  # run a file
 ./build/moop --version  # print version
 ```
 
@@ -77,7 +78,7 @@ There is no separate lint step; the build uses `-Wall -Wextra -Wpedantic` and wa
 
 ## Surface syntax and the interpreter pipeline
 
-The pipeline is lex (`src/lexer.{h,c}`) → parse (`src/parser.{h,c}`) → eval (`src/eval.{h,c}`), driven line-by-line by the REPL in `src/main.c`. One grammar rule: `statement := chain ["is" [chain]]`, `chain := [term] (op term)*`, `term := ("a"|"an") term | WORD | NUMBER`, left-associative — `p ask q ask r` is a pipeline. A trailing `is` opens an indented block (pythonic whitespace): one chain per line, blank line closes, the body is a sequence whose last value answers; indentation is handled by the reader, never the parser.
+The pipeline is lex (`src/lexer.{h,c}`) → parse (`src/parser.{h,c}`) → eval (`src/eval.{h,c}`), driven line-by-line by the session reader in `src/main.c`. The REPL and a file are the same session read from two places (receiver `world`, bare chains print their answer); a file has no prompts and no `quit`, and stops at its first error with `path:line: error: ...` and exit status 1. One grammar rule: `statement := chain ["is" [chain]]`, `chain := [term] (op term)*`, `term := ("a"|"an") term | WORD | NUMBER`, left-associative — `p ask q ask r` is a pipeline. A trailing `is` opens an indented block (pythonic whitespace): one chain per line, blank line closes, the body is a sequence whose last value answers; indentation is handled by the reader, never the parser.
 
 Four relational operators. **Words are canonical** (Quorum-like vocabulary; naturalism), arrows are exact lexer-level aliases of the same tokens: `ask` = `->`, `inherits` = `<-`, `mirrors` = `<->`; the words are reserved. The arrow shapes mirror the two-layer model — one-way arrows are irreversible (user layer), the two-way arrow is information-preserving and compiles to the gate layer. Each has exactly one job:
 
@@ -93,6 +94,6 @@ Four relational operators. **Words are canonical** (Quorum-like vocabulary; natu
 
 At startup the evaluator builds the world as the model prescribes: static actor → system root → user-facing root proto, bound to the name `world`. Values are numbers, booleans, and proto references. `<->` lexes before `<-` (longest match); stray characters are lex errors, never guessed at.
 
-Current state: core, gates, logic, RAM, actors, protos, encoding, lexer, parser, and an evaluator with user-defined messages (single-line and indented-block bodies) and gate-backed bijections are implemented and tested — moop is a working prototype-based OOP language (article births, teaching, delegation, override, implicit receiver, late binding, word vocabulary, whitespace blocks) whose `mirrors` compiles to real gates. Interpreter bodies use 8/13-cell loops (values 0..255). Not implemented (and honestly erroring): number↔number bijections (definable invertible functions), running files, reflection (reading taught chains back as values), nested definitions inside blocks. The REPL deliberately reports what it cannot do rather than pretending — keep that honesty: never stub behavior in a way that silently looks functional.
+Current state: core, gates, logic, RAM, actors, protos, encoding, lexer, parser, and an evaluator with user-defined messages (single-line and indented-block bodies) and gate-backed bijections are implemented and tested — moop is a working prototype-based OOP language (article births, teaching, delegation, override, implicit receiver, late binding, word vocabulary, whitespace blocks) whose `mirrors` compiles to real gates. Interpreter bodies use 8/13-cell loops (values 0..255). Not implemented (and honestly erroring): number↔number bijections (definable invertible functions), reflection (reading taught chains back as values), nested definitions inside blocks. The REPL deliberately reports what it cannot do rather than pretending — keep that honesty: never stub behavior in a way that silently looks functional.
 
 Update this file as the interpreter grows (e.g., when the lexer/parser/evaluator land, document the pipeline and where each stage lives).

@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.6.0" "$("$BIN" --version)"
+check "--version prints version" "moop 0.7.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
@@ -65,6 +65,34 @@ x1=$(echo "$ex" | sed -n 1p); y1=$(echo "$ex" | sed -n 2p)
 x2=$(echo "$ex" | sed -n 3p); y2=$(echo "$ex" | sed -n 4p)
 check "body <-> body exchanges one way" "$x2" "$y1"
 check "body <-> body exchanges the other way" "$y2" "$x1"
+
+# files: the same session, read from disk; the first error stops it
+TMP=$(mktemp -d)
+trap 'rm -rf "$TMP"' EXIT
+status() { "$@" 2>&1 && echo "exit 0" || echo "exit $?"; }
+run() { printf "$1" > "$TMP/t.moop"; (cd "$TMP" && status "$ABS" t.moop); }
+ABS=$(cd "$(dirname "$BIN")" && pwd)/$(basename "$BIN")
+check "a file runs without prompts" "42
+exit 0" "$(run 'x is 42\nx\n')"
+check "a file teaches with blocks" "7
+exit 0" "$(run 'dog is a world\ndog ask age is\n    7\n\nrex is a dog\nrex ask age\n')"
+check "the end of a file closes a block" "exit 0" "$(run 'age is\n    7')"
+check "a file stops at its first error and says where" "1
+t.moop:3: error: unknown name 'ghost'
+exit 1" "$(run '1\n\nghost\n2\n')"
+check "block errors name their own line" "t.moop:3: error: definitions cannot nest (yet)
+exit 1" "$(run 'dog is a world\ndog ask mood is\n    x is 1\n')"
+check "quit is only the prompt's way out" "t.moop:1: error: unknown name 'quit'
+exit 1" "$(run 'quit\n')"
+check "carriage returns before a newline are part of the ending" "42
+exit 0" "$(run 'x is 42\r\nx\r\n')"
+long=$(printf '%01100d' 0)
+check "overlong lines are refused, not split" "t.moop:2: error: the line is too long
+exit 1" "$(run "x is 1\n$long\nx\n")"
+check "the repl survives an overlong line" "1" "$(printf '%s\n42\nquit\n' "$long" | "$BIN" 2>/dev/null | grep -c ' 42$')"
+check "a missing file is reported" "error: cannot open $TMP/none: No such file or directory
+exit 1" "$(status "$BIN" "$TMP/none")"
+check "a directory is not a program" "exit 1" "$(status "$BIN" "$TMP" | tail -1)"
 
 # honesty: what is not implemented says so
 check "oversized values are refused, not truncated" "error: an 8-cell loop carries at most 255" "$(printf 'c is a world\n256 <-> c\nquit\n' | "$BIN" 2>&1 >/dev/null)"
