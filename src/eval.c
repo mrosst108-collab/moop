@@ -78,6 +78,9 @@ typedef struct {
     char *name;
     char *param;                /* what it takes, by the name its teaching
                                    gave; NULL if it takes nothing */
+    char *mirrors;              /* a derived mirror (U2): the name of its
+                                   forward, and no param and no bodies;
+                                   otherwise NULL */
     MoopAst *bodies[BODY_MAX];  /* owned deep copies */
     size_t nbodies;
 } Teaching;
@@ -209,6 +212,7 @@ static void reclaim(void)
         }
         free_bodies(t->bodies, t->nbodies);
         free(t->param);
+        free(t->mirrors);
         free(t->name);
     }
     teachings_n = kept;
@@ -265,6 +269,158 @@ static bool hosted(const MoopProto *proto, const char *start, size_t len)
     return false;
 }
 
+/* Arithmetic on numbers: two-place, so irreversible, like the logic.
+ * Each step sits beside its inverse (F11): the inverse of word i is word
+ * i ^ 1, certified only for a fixed number, not 0 for times and over. */
+static const struct {
+    const char *name;
+    bool (*fn)(MoopNumber, MoopNumber, MoopNumber *, char *, size_t);
+} number_words[] = {
+    { "plus", moop_number_plus }, { "minus", moop_number_minus },
+    { "times", moop_number_times }, { "over", moop_number_over },
+};
+#define NUMBER_WORDS (sizeof number_words / sizeof number_words[0])
+
+/* The index of an arithmetic word, or NUMBER_WORDS. */
+static size_t number_word(const MoopNode *msg)
+{
+    size_t i = 0;
+    while (i < NUMBER_WORDS &&
+           !same_word(number_words[i].name, msg->start, msg->len))
+        i++;
+    return i;
+}
+
+/* The nearest teaching of a message in the lineage: delegation. */
+static const Teaching *nearest_teaching(const MoopProto *proto,
+                                        const char *name, size_t len)
+{
+    for (const MoopProto *p = proto; p != NULL; p = p->parent) {
+        const Teaching *t = find_teaching(p, name, len);
+        if (t != NULL)
+            return t;
+    }
+    return NULL;
+}
+
+/* --- derived mirrors (docs/foundations.md, F11 to F14, U2) ----------- */
+
+typedef struct {
+    size_t word;   /* in number_words */
+    MoopNumber n;
+} Step;
+
+/* Certify that a forward loses nothing: one chain from its parameter,
+ * every step arithmetic with a written number, and never by 0. Fills
+ * `steps` in reading order, or refuses, naming what cannot be undone. */
+static bool certify(const Teaching *t, Step *steps, size_t *nsteps,
+                    char *err, size_t errlen)
+{
+    if (t->param == NULL) {
+        snprintf(err, errlen, "%s has no mirror: it takes nothing", t->name);
+        return false;
+    }
+    if (t->nbodies != 1) {
+        snprintf(err, errlen, "%s has no mirror: its body is more than one "
+                 "line", t->name);
+        return false;
+    }
+    const MoopAst *ast = t->bodies[0];
+    int at[MOOP_AST_MAX]; /* the chain's steps, last first */
+    size_t n = 0;
+    int idx = ast->root;
+    while (ast->nodes[idx].left != -1 &&
+           ast->nodes[idx].kind != MOOP_NODE_BIRTH) {
+        at[n++] = idx;
+        idx = ast->nodes[idx].left;
+    }
+    const MoopNode *head = &ast->nodes[idx];
+    if (head->kind != MOOP_NODE_WORD ||
+        !same_word(t->param, head->start, head->len)) {
+        snprintf(err, errlen, "%s has no mirror: its chain must start from "
+                 "%s", t->name, t->param);
+        return false;
+    }
+    *nsteps = n;
+    for (size_t i = 0; i < n; i++) {
+        const MoopNode *step = &ast->nodes[at[n - 1 - i]];
+        size_t w = step->kind == MOOP_NODE_TELL ? number_word(step)
+                                                : NUMBER_WORDS;
+        if (w == NUMBER_WORDS) {
+            const char *op = step->kind == MOOP_NODE_SEND      ? "ask"
+                             : step->kind == MOOP_NODE_INHERIT ? "inherits"
+                                                               : "mirrors";
+            bool tell = step->kind == MOOP_NODE_TELL;
+            snprintf(err, errlen, "%s has no mirror: \"%.*s\" is not a step "
+                     "that can be undone (plus, minus, times and over are)",
+                     t->name, tell ? (int)step->len : (int)strlen(op),
+                     tell ? step->start : op);
+            return false;
+        }
+        const MoopNode *arg = &ast->nodes[step->right];
+        if (arg->kind != MOOP_NODE_NUMBER) {
+            snprintf(err, errlen, "%s has no mirror: what %s takes must be a "
+                     "written number", t->name, number_words[w].name);
+            return false;
+        }
+        steps[i].word = w;
+        if (!moop_number_read(arg->start, arg->len, &steps[i].n, err, errlen))
+            return false;
+        if (steps[i].n.p == 0 && w >= 2) {
+            snprintf(err, errlen, "%s has no mirror: %s 0 cannot be undone",
+                     t->name, number_words[w].name);
+            return false;
+        }
+    }
+    return true;
+}
+
+/* Send to a derived mirror. The forward is found, certified and inverted
+ * now, from the receiver's lineage, so no stale inverse can answer. A
+ * mirror of a mirror runs the original's steps forward, and needs the
+ * same certificate. */
+static bool eval_mirror(const Teaching *mirror, MoopValue receiver,
+                        const MoopValue *arg, MoopValue *out,
+                        char *err, size_t errlen)
+{
+    if (arg->kind != MOOP_VAL_NUMBER) {
+        snprintf(err, errlen, "%s is a mirror: it takes a number",
+                 mirror->name);
+        return false;
+    }
+    const Teaching *t = mirror;
+    bool invert = false;
+    for (size_t hops = 0; t->mirrors != NULL; hops++) {
+        if (hops == teachings_n) {
+            snprintf(err, errlen, "%s has no mirror to give: its mirrors "
+                     "lead back to each other", mirror->name);
+            return false;
+        }
+        const char *name = t->mirrors;
+        t = nearest_teaching(receiver.proto, name, strlen(name));
+        if (t == NULL) {
+            snprintf(err, errlen, "%s mirrors %s, and nothing in the lineage "
+                     "was taught %s", mirror->name, name, name);
+            return false;
+        }
+        invert = !invert;
+    }
+
+    Step steps[MOOP_AST_MAX];
+    size_t n;
+    if (!certify(t, steps, &n, err, errlen))
+        return false;
+    MoopNumber v = arg->number;
+    for (size_t i = 0; i < n; i++) {
+        const Step *s = invert ? &steps[n - 1 - i] : &steps[i];
+        size_t w = invert ? s->word ^ 1 : s->word;
+        if (!number_words[w].fn(v, s->n, &v, err, errlen))
+            return false;
+    }
+    *out = (MoopValue){ .kind = MOOP_VAL_NUMBER, .number = v };
+    return true;
+}
+
 /* Run a taught body addressed to the receiver: headless chains inside
  * it resolve to the object that was asked, then the outer receiver is
  * restored. */
@@ -278,16 +434,19 @@ static bool eval_teaching(const Teaching *t, MoopValue receiver,
                           const MoopValue *arg,
                           MoopValue *out, char *err, size_t errlen)
 {
-    if (t->param != NULL && arg == NULL) {
+    bool takes = t->param != NULL || t->mirrors != NULL;
+    if (takes && arg == NULL) {
         snprintf(err, errlen,
                  "%s takes something: write it after %s, without ask",
                  t->name, t->name);
         return false;
     }
-    if (t->param == NULL && arg != NULL) {
+    if (!takes && arg != NULL) {
         snprintf(err, errlen, "%s takes nothing: ask %s", t->name, t->name);
         return false;
     }
+    if (t->mirrors != NULL)
+        return eval_mirror(t, receiver, arg, out, err, errlen);
     if (send_depth == 32) {
         snprintf(err, errlen, "message recursion too deep");
         return false;
@@ -347,11 +506,9 @@ static bool eval_send(const MoopAst *ast, const MoopNode *node,
         return true;
     }
 
-    for (MoopProto *p = recv.proto; p != NULL; p = p->parent) {
-        const Teaching *t = find_teaching(p, msg->start, msg->len);
-        if (t != NULL)
-            return eval_teaching(t, recv, NULL, out, err, errlen);
-    }
+    const Teaching *t = nearest_teaching(recv.proto, msg->start, msg->len);
+    if (t != NULL)
+        return eval_teaching(t, recv, NULL, out, err, errlen);
 
     char name[64];
     if (msg->len >= sizeof name) {
@@ -376,15 +533,6 @@ static const struct {
 } logic_words[] = {
     { "and", moop_and }, { "or", moop_or }, { "nand", moop_nand },
     { "nor", moop_nor }, { "xor", moop_xor },
-};
-
-/* Arithmetic on numbers: two-place, so irreversible, like the logic. */
-static const struct {
-    const char *name;
-    bool (*fn)(MoopNumber, MoopNumber, MoopNumber *, char *, size_t);
-} number_words[] = {
-    { "plus", moop_number_plus }, { "minus", moop_number_minus },
-    { "times", moop_number_times }, { "over", moop_number_over },
 };
 
 /* A message that takes something: `box add 5`. The receiver is
@@ -430,10 +578,8 @@ static bool eval_tell(const MoopAst *ast, const MoopNode *node,
     }
     if (recv.kind == MOOP_VAL_NUMBER) {
         /* built-in messages on numbers; the words are not reserved */
-        for (size_t i = 0; i < sizeof number_words / sizeof number_words[0];
-             i++) {
-            if (!same_word(number_words[i].name, node->start, node->len))
-                continue;
+        size_t i = number_word(node);
+        if (i < NUMBER_WORDS) {
             if (arg.kind != MOOP_VAL_NUMBER) {
                 snprintf(err, errlen, "%s relates two numbers",
                          number_words[i].name);
@@ -456,11 +602,9 @@ static bool eval_tell(const MoopAst *ast, const MoopNode *node,
                  (int)node->len, node->start, (int)node->len, node->start);
         return false;
     }
-    for (MoopProto *p = recv.proto; p != NULL; p = p->parent) {
-        const Teaching *t = find_teaching(p, node->start, node->len);
-        if (t != NULL)
-            return eval_teaching(t, recv, &arg, out, err, errlen);
-    }
+    const Teaching *t = nearest_teaching(recv.proto, node->start, node->len);
+    if (t != NULL)
+        return eval_teaching(t, recv, &arg, out, err, errlen);
     if (hosted(recv.proto, node->start, node->len)) {
         snprintf(err, errlen, "%.*s takes nothing: ask %.*s",
                  (int)node->len, node->start, (int)node->len, node->start);
@@ -473,9 +617,10 @@ static bool eval_tell(const MoopAst *ast, const MoopNode *node,
 
 /* Store a teaching, taking ownership of the bodies (freed on failure).
  * `param` names what the message takes, or is NULL if it takes nothing.
+ * A derived mirror has `forward`, the message it mirrors, and nothing else.
  * Re-teaching replaces the teaching, whatever it takes. */
 static bool teach_store(MoopProto *owner, const MoopNode *msg,
-                        const MoopNode *param,
+                        const MoopNode *param, const MoopNode *forward,
                         MoopAst **bodies, size_t nbodies,
                         char *err, size_t errlen)
 {
@@ -485,27 +630,30 @@ static bool teach_store(MoopProto *owner, const MoopNode *msg,
         return false;
     }
 
-    char *pname = NULL;
-    if (param != NULL) {
-        pname = malloc(param->len + 1);
-        if (pname == NULL) {
+    /* the one other name a teaching holds: its parameter or its forward */
+    const MoopNode *other = forward != NULL ? forward : param;
+    char *held = NULL;
+    if (other != NULL) {
+        held = malloc(other->len + 1);
+        if (held == NULL) {
             free_bodies(bodies, nbodies);
             snprintf(err, errlen, "out of memory");
             return false;
         }
-        memcpy(pname, param->start, param->len);
-        pname[param->len] = '\0';
+        memcpy(held, other->start, other->len);
+        held[other->len] = '\0';
     }
 
     Teaching *t = find_teaching(owner, msg->start, msg->len);
     if (t != NULL) {
         free_bodies(t->bodies, t->nbodies); /* re-teaching replaces */
         free(t->param);
+        free(t->mirrors);
     } else {
         char *name = malloc(msg->len + 1);
         if (teachings_n == TEACHINGS_MAX || name == NULL) {
             free(name);
-            free(pname);
+            free(held);
             free_bodies(bodies, nbodies);
             snprintf(err, errlen, "too many teachings");
             return false;
@@ -516,8 +664,10 @@ static bool teach_store(MoopProto *owner, const MoopNode *msg,
         t->owner = owner;
         t->name = name;
     }
-    t->param = pname;
-    memcpy(t->bodies, bodies, nbodies * sizeof *bodies);
+    t->param = forward != NULL ? NULL : held;
+    t->mirrors = forward != NULL ? held : NULL;
+    for (size_t i = 0; i < nbodies; i++)
+        t->bodies[i] = bodies[i];
     t->nbodies = nbodies;
     return true;
 }
@@ -555,7 +705,7 @@ static bool eval_teach(const MoopAst *ast, const MoopNode *designator,
 
     const MoopNode *param;
     const MoopNode *msg = designated(ast, designator, &param);
-    if (!teach_store(recv.proto, msg, param, &body, 1, err, errlen))
+    if (!teach_store(recv.proto, msg, param, NULL, &body, 1, err, errlen))
         return false;
     *out = (MoopValue){ .kind = MOOP_VAL_BOOL, .truth = true };
     return true;
@@ -664,6 +814,18 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
                  "a bijection relates a value and a body, or two bodies");
         return false;
     }
+    case MOOP_NODE_MIRROR: {
+        MoopValue recv;
+        if (!eval_node(ast, node->left, &recv, err, errlen))
+            return false;
+        if (recv.kind != MOOP_VAL_PROTO) {
+            snprintf(err, errlen, "only protos host messages");
+            return false;
+        }
+        *out = (MoopValue){ .kind = MOOP_VAL_BOOL, .truth = true };
+        return teach_store(recv.proto, node, NULL, &ast->nodes[node->right],
+                           NULL, 0, err, errlen);
+    }
     case MOOP_NODE_IS: {
         if (node->right == -1) {
             /* the reader hands blocks to moop_eval_block; reaching this
@@ -693,7 +855,8 @@ bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
                char *err, size_t errlen)
 {
     reclaim();
-    *quiet = ast->nodes[ast->root].kind == MOOP_NODE_IS;
+    MoopNodeKind kind = ast->nodes[ast->root].kind;
+    *quiet = kind == MOOP_NODE_IS || kind == MOOP_NODE_MIRROR;
     return eval_node(ast, ast->root, out, err, errlen);
 }
 
@@ -719,7 +882,7 @@ bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
         }
         const MoopNode *param;
         const MoopNode *msg = designated(head, lhs, &param);
-        return teach_store(recv.proto, msg, param, bodies, nbodies,
+        return teach_store(recv.proto, msg, param, NULL, bodies, nbodies,
                            err, errlen);
     }
 

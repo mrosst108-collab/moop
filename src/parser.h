@@ -7,7 +7,7 @@
 /* One grammar rule, by design (orthogonality: the operators differ in
  * meaning, never in shape):
  *
- *   statement := chain ["is" [chain]]
+ *   statement := chain ["is" [chain]] | chain WORD <-> WORD
  *   chain     := [term] ((-> | <- | <-> | WORD) term)*   ; associates left
  *   term      := ("a" | "an") term | WORD | NUMBER | TRUTH
  *
@@ -36,6 +36,11 @@
  * message; the right side is stored as a chain — code as user-layer
  * data — and evaluates at each send addressed to the receiver).
  *
+ * `world celsius mirrors fahrenheit` is a whole statement: it teaches
+ * celsius as the derived mirror of the message fahrenheit (U2). It is
+ * told apart by a word in operator position with `mirrors`, not an
+ * argument, after it; no other statement has that shape.
+ *
  * `is` with nothing after it (right == -1) announces an indented block:
  * the definition body follows, one chain per line, ended by a blank
  * line. The reader (REPL) collects the block; the parser stays
@@ -52,6 +57,8 @@ typedef enum {
                            left = receiver, right = the one argument */
     MOOP_NODE_INHERIT,  /* <-  */
     MOOP_NODE_BIJECT,   /* <-> */
+    MOOP_NODE_MIRROR,   /* a whole statement: lexeme = the message taught,
+                           left = receiver, right = the forward's WORD */
     MOOP_NODE_IS,       /* left = designator, right = chain (-1: block) */
 } MoopNodeKind;
 

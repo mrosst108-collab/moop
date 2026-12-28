@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.11.0" "$("$BIN" --version)"
+check "--version prints version" "moop 0.12.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 # Artifact identity only: the copy of the wiring-1 trace kept by the related
 # Selvage tree is moop's file, byte for byte. This runs neither language;
@@ -163,6 +163,37 @@ check "arithmetic takes numbers only" "error: plus relates two numbers" "$(print
 check "not protos" "error: times relates two numbers" "$(printf '5 times world\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "a truth value does no arithmetic" "error: a truth value answers and, or, nand, nor, xor and equals, not \"plus\"" "$(printf 'true plus 5\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "a number cannot be taught arithmetic" "error: only protos host messages" "$(printf '5 plus n is n\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+
+# certified mirrors on numbers (0.12.0; docs/foundations.md, Stage 4)
+check "mirrors on numbers, as a program" "$(cat $P/mirrors.out)" "$("$BIN" $P/mirrors.moop 2>&1)"
+check "times 0 has no mirror" "error: f has no mirror: times 0 cannot be undone" "$(printf 'world g mirrors f\nworld f x is x times 0\nworld g 0\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "nor over 0" "error: f has no mirror: over 0 cannot be undone" "$(printf 'world g mirrors f\nworld f x is x plus 1 over 0\nworld g 1\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a name as an argument is not certified" "error: f has no mirror: what plus takes must be a written number" "$(printf 'k is 3\nworld g mirrors f\nworld f x is x plus k\nworld g 5\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "nor is the parameter" "error: f has no mirror: what times takes must be a written number" "$(printf 'world g mirrors f\nworld f x is x times x\nworld g 4\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a chain must start from the parameter" "error: f has no mirror: its chain must start from x" "$(printf 'world g mirrors f\nworld f x is 5 minus 3\nworld g 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "not from another name" "error: f has no mirror: its chain must start from x" "$(printf 'k is 3\nworld g mirrors f\nworld f x is k plus 1\nworld g 4\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "equals is not a step" "error: f has no mirror: \"equals\" is not a step that can be undone (plus, minus, times and over are)" "$(printf 'world g mirrors f\nworld f x is x plus 1 equals 2\nworld g 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "nor is ask" "error: f has no mirror: \"ask\" is not a step that can be undone (plus, minus, times and over are)" "$(printf 'world g mirrors f\nworld f x is x ask value\nworld g 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "nor is a deposit" "error: f has no mirror: \"mirrors\" is not a step that can be undone (plus, minus, times and over are)" "$(printf 'world g mirrors f\nworld f x is x mirrors world\nworld g 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "nor is a birth a start" "error: f has no mirror: its chain must start from x" "$(printf 'world g mirrors f\nworld f x is a x\nworld g 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a body of two lines has no mirror" "error: f has no mirror: its body is more than one line" "$(printf 'world g mirrors f\nworld f x is\n    x plus 1\n    x plus 2\n\nworld g 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a message that takes nothing has no mirror" "error: f has no mirror: it takes nothing" "$(printf 'world g mirrors f\nworld ask f is 7\nworld g 7\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a missing forward is refused when the mirror is sent" "error: g mirrors f, and nothing in the lineage was taught f" "$(printf 'world g mirrors f\nworld g 7\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a built-in message is not a forward" "error: g mirrors plus, and nothing in the lineage was taught plus" "$(printf 'world g mirrors plus\nworld g 7\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a mirror of itself is refused" "error: g has no mirror to give: its mirrors lead back to each other" "$(printf 'world g mirrors g\nworld g 7\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "so is a longer circle" "error: g has no mirror to give: its mirrors lead back to each other" "$(printf 'world g mirrors f\nworld f mirrors h\nworld h mirrors f\nworld g 7\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "the mirror of a mirror needs the same certificate" "error: f has no mirror: times 0 cannot be undone" "$(printf 'world g mirrors f\nworld h mirrors g\nworld f x is x times 0\nworld h 7\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a mirror refuses what its forward never reaches" "error: -9223372036854775807 minus 1 cannot be represented: reduced, its numerator and denominator must be at most 9223372036854775807" "$(printf 'world g mirrors f\nworld f x is x plus 1\nworld g -9223372036854775807\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a mirror takes something" "error: g takes something: write it after g, without ask" "$(printf 'world g mirrors f\nworld f x is x\nworld ask g\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "and it takes a number" "error: g is a mirror: it takes a number" "$(printf 'world g mirrors f\nworld f x is x\nworld g true\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "innate messages cannot be mirrors" "error: value is innate" "$(printf 'world value mirrors f\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "numbers cannot be taught mirrors" "error: only protos host messages" "$(printf '5 g mirrors f\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "the form is refused inside a definition" "error: definitions cannot nest (yet)" "$(printf 'world ask m is world g mirrors f\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "and inside a block" "error: definitions cannot nest (yet)" "$(printf 'world ask m is\n    world g mirrors f\n\nquit\n' | "$BIN" 2>&1 >/dev/null | head -1)"
+check "nothing can follow the form" "error: teaching g as a mirror is a whole statement: nothing can follow it" "$(printf 'world g mirrors f plus 1\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a mirror is of a message, by name" "error: g is taught as a mirror here: after mirrors comes the name of the message it undoes" "$(printf 'world g mirrors 5\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a refused form teaches nothing" "7" "$(printf 'world g n is n\nworld g mirrors 5\nworld g 7\nquit\n' | "$BIN" 2>/dev/null | sed -e '1,2d' -e 's/moop> //g' -e '/^$/d')"
+check "the teachings of forgotten mirrors are freed with them" "3" "$({ i=0; while [ $i -lt 300 ]; do printf 'p is a world\np f x is x plus 1\np g mirrors f\n'; i=$((i+1)); done; printf 'p g 4\n'; } > build/mirrors.moop; "$BIN" build/mirrors.moop 2>&1)"
 
 # full-line comments (0.9.0; docs/foundations.md, F1-F3)
 check "comments, inside and outside blocks, as a program" "$(cat $P/comments.out)" "$("$BIN" $P/comments.moop 2>&1)"

@@ -689,6 +689,19 @@ static void test_parser(void)
     check(moop_parse("and is 5", &ast, err, sizeof err) &&
               ast.nodes[ast.root].kind == MOOP_NODE_IS,
           "a logic word can still be a name");
+    check(moop_parse("world celsius mirrors fahrenheit", &ast, err,
+                     sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_MIRROR &&
+              ast.nodes[ast.root].len == 7 &&
+              ast.nodes[ast.nodes[ast.root].right].kind == MOOP_NODE_WORD,
+          "a message word before mirrors teaches a derived mirror");
+    check(moop_parse("box mirrors tin", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_BIJECT &&
+              moop_parse("box ask me mirrors tin", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_BIJECT &&
+              moop_parse("box add 5 mirrors tin", &ast, err, sizeof err) &&
+              ast.nodes[ast.root].kind == MOOP_NODE_BIJECT,
+          "and between two values it is still the bijection");
     check(moop_parse("c inherits world", &ast, err, sizeof err) &&
               ast.nodes[ast.root].kind == MOOP_NODE_INHERIT,
           "reserved operator words are not messages");

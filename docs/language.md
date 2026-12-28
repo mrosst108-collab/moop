@@ -1,6 +1,6 @@
-# The moop language (version 0.11.0)
+# The moop language (version 0.12.0)
 
-This describes moop as it stands in 0.11.0, for someone who wants to
+This describes moop as it stands in 0.12.0, for someone who wants to
 read or write it. The reasons behind each decision are in `syntax.md`,
 `arguments.md` and `foundations.md`. The machine underneath is in
 `model.md`. The method that admits or removes a feature is in
@@ -91,14 +91,17 @@ None of these is run as something else.
 
 ## Grammar
 
-moop has one rule:
+moop has one rule for chains, and two kinds of statement around it:
 
 ```
 statement := chain ["is" [chain]]
+           | chain WORD mirrors WORD
 chain     := [term] ((ask | inherits | mirrors | WORD) term)*
 term      := ("a" | "an") term | WORD | NUMBER | true | false
 ```
 
+- **The second kind** teaches a derived inverse, as in
+  `world celsius mirrors fahrenheit` (*Mirrors*, below).
 - **Chains read left to right.** `p ask q ask r` asks `p` for `q`, then
   asks the result for `r`. There is no precedence and no grouping: give
   an intermediate result a name instead.
@@ -266,11 +269,15 @@ the name; there is no re-parenting.
 
 ## Mirrors: the reversible operator
 
-`mirrors` relates two things without losing information, and it is
-carried out with real reversible gates. Every form undoes itself:
-applied twice, it is the identity. That makes each one an involution,
-which is a special kind of bijection: a general bijection has an inverse,
-but need not be its own.
+`mirrors` relates two things without losing information. On protos it is
+carried out with real reversible gates; between messages on numbers, moop
+derives the inverse and certifies it.
+
+### Protos
+
+Both forms undo themselves: applied twice, they are the identity. That
+makes each one an involution, which is a special kind of bijection: a
+general bijection has an inverse, but need not be its own.
 
 - **A number and a proto:** `5 mirrors box` XORs 5 onto the proto's
   body. A body holds whole numbers from 0 to 255; anything else is
@@ -291,6 +298,37 @@ box ask value                        → 181
 The values come from the body's tapes, so they depend on the machine.
 They are deterministic: the same program gives the same values.
 
+### Messages on numbers
+
+Teach one direction, and moop derives the other:
+
+```
+world fahrenheit c is c times 9/5 plus 32
+world celsius mirrors fahrenheit
+world celsius 212                    → 100
+world celsius 98                     → 110/3
+world again mirrors celsius
+world again 100                      → 212
+```
+
+- **What is an involution here.** `fahrenheit` and `celsius` are inverse
+  bijections, and neither is its own inverse. What undoes itself is the
+  mirroring: the mirror of a mirror is the original.
+- **What can be mirrored.** A message taught as one chain that starts
+  from its parameter, where every step is `plus`, `minus`, `times` or
+  `over` with a written number, and never `times 0`. Anything else is
+  refused, and the refusal names the step.
+- **Derived at each send.** The forward is the nearest teaching in the
+  receiver's lineage at that moment. Teach it again, and the mirror
+  follows; a child with its own forward has its own mirror. So a mirror
+  may be taught before its forward, and what cannot be mirrored is
+  refused when the mirror is sent, not when it is taught.
+- **Defined exactly where the forward arrives.** A number the forward
+  never gives is refused.
+- **A statement of its own.** It cannot stand inside a definition, and
+  nothing can follow it. It teaches `celsius`, replacing any earlier
+  teaching of that name.
+
 ## The machine underneath
 
 Every proto's body is a small reversible machine: two circular tapes of
@@ -305,7 +343,7 @@ that fires into both.
 - **What a program reaches of this.** These are properties of the
   machine, shown by its C tests. A program reaches the machine through
   births, `ask maybe`, `ask value` and `mirrors`, and through nothing
-  else. In 0.11.0 a program cannot run a body backward, and no body is
+  else. In 0.12.0 a program cannot run a body backward, and no body is
   pruned while a program runs (`model.md`).
 - **Two memories, two logics.**
   - Gates act on the tapes; ordinary logic acts on values in memory.
@@ -332,6 +370,7 @@ a reason.
 | `box ask add 5` | *ask sends a message that takes nothing: to give add something, write it without ask* |
 | `5 over 0` | *5 over 0 divides by 0* |
 | `5 plus true` | *plus relates two numbers* |
+| `world g 5`, where `g` mirrors `x times 0` | *f has no mirror: times 0 cannot be undone* |
 | `9223372036854775807 plus 1` | *9223372036854775807 plus 1 cannot be represented*, and what the bounds are |
 | `5/0` | *5/0 has a denominator of 0* |
 | `a 5` | *births come from protos* |
@@ -352,7 +391,6 @@ a reason.
 
 | Feature | Status |
 |---|---|
-| Certified inverses: `world celsius mirrors fahrenheit` | Ratified (F11 to F14, U2); not yet built |
 | Text values | Deferred, and so is its syntax |
 | Reflection: reading a taught body back as a value | Deferred |
 | Running a body backward, and pruning a body | The machine can do both; no message reaches either |

@@ -23,6 +23,9 @@
  *   x <-> y         gate-backed involutions: value deposit / body
  *                   exchange; applying the same one twice is identity
  *
+ *   x m mirrors f   teaches m as the derived mirror of the message f:
+ *                   f's arithmetic, certified and inverted at each send
+ *
  * At startup the world is generated as the model prescribes: a
  * system-facing actor generates the system root, which generates the
  * user-facing root proto bound to the name `world`. */
