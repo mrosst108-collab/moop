@@ -14,7 +14,7 @@ each line separately: two different languages are both called 0.10.0.
 | `main` | `011057a` | core assertions, the crossing port, `bookended-thinking/`, `prompts/`, GitHub tests | merged, with the exceptions below |
 | `claude/nifty-einstein-04d174` | `b87a18d` | reflection by possessive (`rex's mood`) | deferred, unmerged |
 | `claude/nifty-pasteur-55us4j` | `f6ae939` | reflection by quotes, `<-` as declaration, a paper, gate-backed births | deferred, unmerged |
-| `claude/vigilant-gauss-itnogy` | `deaf05c` | `unask`, `the`, `chance`, freeing of unreachable protos, an exhaustive core test | deferred, unmerged |
+| `claude/vigilant-gauss-itnogy` | `deaf05c` | `unask`, `the`, `chance`, freeing of unreachable protos, an exhaustive core test | deferred, unmerged, except the freeing of protos (`1dc40b6`), which is adapted here |
 
 `claude/nifty-einstein-04d174` is `main` plus three commits, not a fifth
 line from the split.

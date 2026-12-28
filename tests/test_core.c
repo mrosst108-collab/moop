@@ -7,6 +7,7 @@
 #include <unistd.h>
 #include "actor.h"
 #include "encode.h"
+#include "eval.h"
 #include "gates.h"
 #include "proto.h"
 #include "lexer.h"
@@ -489,6 +490,45 @@ static void test_wiring_1_trace(void)
     }
 }
 
+static bool say(const char *line, MoopValue *out)
+{
+    MoopAst ast;
+    char err[MOOP_ERR_MAX];
+    bool quiet;
+    return moop_parse(line, &ast, err, sizeof err) &&
+           moop_eval(&ast, out, &quiet, err, sizeof err);
+}
+
+static void test_reclaiming(void)
+{
+    MoopValue v, before;
+    moop_eval_init();
+    bool ok = say("elder is a world", &v) &&
+              say("elder ask tale is 7", &v) &&
+              say("heir is an elder", &v) &&
+              say("heir ask value", &before) &&
+              say("elder is 0", &v); /* now reached only through heir */
+    size_t most = 0;
+    for (int i = 0; i < 5000; i++) {
+        ok = ok && say("passing is a world", &v) &&
+             say("passing ask tale is 8", &v);
+        if (moop_eval_bodies() > most)
+            most = moop_eval_bodies();
+    }
+    check(ok && most < 200, "bodies no name leads to are freed");
+    check(say("heir ask value", &v) && moop_value_equal(v, before) &&
+          say("heir ask tale", &v) &&
+          moop_value_equal(v, (MoopValue){ .kind = MOOP_VAL_NUMBER,
+                                           .number = moop_number_whole(7) }),
+          "a named body keeps its state, its ancestors and their teachings");
+    /* a reused address must not inherit a freed body's teachings */
+    bool haunted = false;
+    for (int i = 0; i < 500; i++)
+        haunted = haunted || !say("fresh is a world", &v) ||
+                  say("fresh ask tale", &v);
+    check(!haunted, "a new body never answers for a freed one");
+}
+
 static void test_lexer(void)
 {
     MoopLexer lx;
@@ -687,5 +727,6 @@ int main(void)
     test_actor();
     test_proto_generation();
     test_wiring_1_trace();
+    test_reclaiming();
     return failures;
 }

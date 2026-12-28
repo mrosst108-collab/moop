@@ -137,21 +137,93 @@ void moop_eval_init(void)
 
 /* --- evaluation ------------------------------------------------------ */
 
+/* A born proto with the tapes and table it runs on. Every user-facing
+ * proto but `world` is the first member of one of these. */
+typedef struct Body {
+    MoopProto proto;
+    struct Body *next;          /* every born body, for reclaiming */
+    bool reached;               /* scratch, used while reclaiming */
+    bool a[LEN_A], marks_a[LEN_A];
+    bool b[LEN_B], marks_b[LEN_B];
+    MoopProtoMessage table[TABLE_CAP];
+} Body;
+
+static Body *born;
+static size_t born_n;
+
 static MoopProto *birth_proto(MoopProto *generator)
 {
-    MoopProto *p = malloc(sizeof *p);
-    bool *ca = malloc(LEN_A * sizeof *ca);
-    bool *ma = malloc(LEN_A * sizeof *ma);
-    bool *cb = malloc(LEN_B * sizeof *cb);
-    bool *mb = malloc(LEN_B * sizeof *mb);
-    MoopProtoMessage *table = malloc(TABLE_CAP * sizeof *table);
-    if (!p || !ca || !ma || !cb || !mb || !table) {
-        free(p); free(ca); free(ma); free(cb); free(mb); free(table);
+    Body *child = malloc(sizeof *child);
+    if (child == NULL)
         return NULL;
+    moop_proto_generate(generator, &child->proto,
+                        child->a, child->marks_a, LEN_A,
+                        child->b, child->marks_b, LEN_B,
+                        child->table, TABLE_CAP);
+    child->next = born;
+    born = child;
+    born_n++;
+    return &child->proto;
+}
+
+/* --- reclaiming ------------------------------------------------------
+ * A body that no name leads to, directly or through a descendant's
+ * lineage, can never be addressed again. It is freed with what it was
+ * taught. A teaching keeps nothing alive: its chains refer to things by
+ * name. This runs only between statements, when no chain holds a proto
+ * that has no name yet. */
+
+#define RECLAIM_MIN 64
+static size_t reclaim_at = RECLAIM_MIN;
+
+size_t moop_eval_bodies(void)
+{
+    return born_n;
+}
+
+static void reclaim(void)
+{
+    /* Waiting for the population to double keeps the cost in proportion.
+     * A full table of teachings does not wait, so "too many teachings"
+     * always means teachings that can still be asked. */
+    if (born_n < reclaim_at && teachings_n < TEACHINGS_MAX)
+        return;
+
+    for (Body *b = born; b != NULL; b = b->next)
+        b->reached = false;
+    for (size_t i = 0; i < env_n; i++) {
+        if (env[i].value.kind != MOOP_VAL_PROTO)
+            continue;
+        /* every lineage ends at `world`, which is never freed */
+        for (MoopProto *p = env[i].value.proto;
+             p != &world && !((Body *)p)->reached; p = p->parent)
+            ((Body *)p)->reached = true;
     }
-    moop_proto_generate(generator, p, ca, ma, LEN_A, cb, mb, LEN_B,
-                        table, TABLE_CAP);
-    return p;
+
+    size_t kept = 0;
+    for (size_t i = 0; i < teachings_n; i++) {
+        Teaching *t = &teachings[i];
+        if (t->owner == &world || ((Body *)t->owner)->reached) {
+            teachings[kept++] = *t;
+            continue;
+        }
+        free_bodies(t->bodies, t->nbodies);
+        free(t->param);
+        free(t->name);
+    }
+    teachings_n = kept;
+
+    for (Body **at = &born; *at != NULL;) {
+        Body *b = *at;
+        if (b->reached) {
+            at = &b->next;
+            continue;
+        }
+        *at = b->next;
+        free(b);
+        born_n--;
+    }
+    reclaim_at = 2 * born_n + RECLAIM_MIN;
 }
 
 static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
@@ -596,6 +668,7 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
 bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
                char *err, size_t errlen)
 {
+    reclaim();
     *quiet = ast->nodes[ast->root].kind == MOOP_NODE_IS;
     return eval_node(ast, ast->root, out, err, errlen);
 }
@@ -603,6 +676,7 @@ bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
 bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
                      size_t *at, char *err, size_t errlen)
 {
+    reclaim();
     const MoopNode *root = &head->nodes[head->root];
     const MoopNode *lhs = &head->nodes[root->left];
     if (at != NULL)
