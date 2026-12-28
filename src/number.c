@@ -15,6 +15,8 @@ __extension__ typedef unsigned __int128 Wide;
 
 static Wide w_make(uint64_t hi, uint64_t lo) { return (Wide)hi << 64 | lo; }
 static Wide w_add(Wide a, Wide b) { return a + b; }
+static Wide w_sub(Wide a, Wide b) { return a - b; }  /* a >= b */
+static Wide w_mul(uint64_t a, uint64_t b) { return (Wide)a * b; }
 static Wide w_shl1(Wide a) { return a << 1; }
 static int w_cmp(Wide a, Wide b) { return a < b ? -1 : a > b; }
 static bool w_zero(Wide a) { return a == 0; }
@@ -51,6 +53,18 @@ static Wide w_sub(Wide a, Wide b)
     if (a.lo < b.lo)
         r.hi--;
     return r;
+}
+
+/* 64 by 64 bits, from the four products of 32-bit halves */
+static Wide w_mul(uint64_t a, uint64_t b)
+{
+    uint64_t al = a & UINT32_MAX, ah = a >> 32;
+    uint64_t bl = b & UINT32_MAX, bh = b >> 32;
+    uint64_t low = al * bl;
+    uint64_t mid = ah * bl + (low >> 32);  /* cannot overflow */
+    uint64_t mid2 = al * bh + (mid & UINT32_MAX);
+    return (Wide){ ah * bh + (mid >> 32) + (mid2 >> 32),
+                   mid2 << 32 | (low & UINT32_MAX) };
 }
 
 static Wide w_shl1(Wide a)
@@ -116,6 +130,26 @@ static Wide w_gcd(Wide a, Wide b)
 
 /* --- numbers ----------------------------------------------------------- */
 
+/* The one way a number is made from wide parts (F5): reduce, then check
+ * the bounds. False exactly when the reduced value does not fit. `den`
+ * must not be 0. */
+static bool settle(bool neg, Wide num, Wide den, MoopNumber *out)
+{
+    if (w_zero(num)) {
+        *out = (MoopNumber){ 0, 1 };  /* no negative zero */
+        return true;
+    }
+    Wide g = w_gcd(num, den), rem;
+    w_divmod(num, g, &num, &rem);
+    w_divmod(den, g, &den, &rem);
+    Wide bound = w_from(MOOP_NUMBER_BOUND);
+    if (w_cmp(num, bound) > 0 || w_cmp(den, bound) > 0)
+        return false;
+    int64_t p = (int64_t)w_lo(num);
+    *out = (MoopNumber){ neg ? -p : p, (int64_t)w_lo(den) };
+    return true;
+}
+
 /* A literal in a message, shortened if long, so that no message is cut
  * short by its buffer. */
 static int shown(size_t len)
@@ -168,23 +202,13 @@ bool moop_number_read(const char *s, size_t len, MoopNumber *out,
                  shown(len), s, ellipsis(len));
         return false;
     }
-    if (w_zero(num)) {
-        *out = (MoopNumber){ 0, 1 };  /* -0 and 0/5 are 0 */
-        return true;
-    }
-    Wide g = w_gcd(num, den), rem;
-    w_divmod(num, g, &num, &rem);
-    w_divmod(den, g, &den, &rem);
-    Wide bound = w_from(MOOP_NUMBER_BOUND);
-    if (w_cmp(num, bound) > 0 || w_cmp(den, bound) > 0) {
+    if (!settle(neg, num, den, out)) {
         snprintf(err, errlen,
                  "%.*s%s cannot be represented: reduced, its numerator and "
                  "denominator must be at most 9223372036854775807",
                  shown(len), s, ellipsis(len));
         return false;
     }
-    int64_t p = (int64_t)w_lo(num);
-    *out = (MoopNumber){ neg ? -p : p, (int64_t)w_lo(den) };
     return true;
 
 malformed:
@@ -206,6 +230,79 @@ bool moop_number_is_whole(MoopNumber n)
 bool moop_number_equal(MoopNumber a, MoopNumber b)
 {
     return a.p == b.p && a.q == b.q;
+}
+
+/* --- arithmetic (F5, F10) ----------------------------------------------
+ * Each operation computes its exact result on 128-bit magnitudes: with
+ * M = 2^63 - 1, products are at most M^2 and sums at most 2M^2, below
+ * 2^127. Negating a part is always safe, since the bounds are symmetric. */
+
+static uint64_t magnitude(int64_t v)
+{
+    return (uint64_t)(v < 0 ? -v : v);
+}
+
+static bool too_large(MoopNumber a, const char *word, MoopNumber b,
+                      char *err, size_t errlen)
+{
+    char ta[MOOP_NUMBER_TEXT_MAX], tb[MOOP_NUMBER_TEXT_MAX];
+    moop_number_text(a, ta, sizeof ta);
+    moop_number_text(b, tb, sizeof tb);
+    snprintf(err, errlen,
+             "%s %s %s cannot be represented: reduced, its numerator and "
+             "denominator must be at most 9223372036854775807", ta, word, tb);
+    return false;
+}
+
+static bool sum(MoopNumber a, MoopNumber b, MoopNumber *out)
+{
+    Wide x = w_mul(magnitude(a.p), (uint64_t)b.q);
+    Wide y = w_mul(magnitude(b.p), (uint64_t)a.q);
+    Wide den = w_mul((uint64_t)a.q, (uint64_t)b.q);
+    bool nx = a.p < 0, ny = b.p < 0;
+    if (nx == ny)
+        return settle(nx, w_add(x, y), den, out);
+    return w_cmp(x, y) >= 0 ? settle(nx, w_sub(x, y), den, out)
+                            : settle(ny, w_sub(y, x), den, out);
+}
+
+static bool product(MoopNumber a, MoopNumber b, MoopNumber *out)
+{
+    return settle((a.p < 0) != (b.p < 0),
+                  w_mul(magnitude(a.p), magnitude(b.p)),
+                  w_mul((uint64_t)a.q, (uint64_t)b.q), out);
+}
+
+bool moop_number_plus(MoopNumber a, MoopNumber b, MoopNumber *out,
+                      char *err, size_t errlen)
+{
+    return sum(a, b, out) || too_large(a, "plus", b, err, errlen);
+}
+
+bool moop_number_minus(MoopNumber a, MoopNumber b, MoopNumber *out,
+                       char *err, size_t errlen)
+{
+    return sum(a, (MoopNumber){ -b.p, b.q }, out) ||
+           too_large(a, "minus", b, err, errlen);
+}
+
+bool moop_number_times(MoopNumber a, MoopNumber b, MoopNumber *out,
+                       char *err, size_t errlen)
+{
+    return product(a, b, out) || too_large(a, "times", b, err, errlen);
+}
+
+bool moop_number_over(MoopNumber a, MoopNumber b, MoopNumber *out,
+                      char *err, size_t errlen)
+{
+    if (b.p == 0) {
+        char ta[MOOP_NUMBER_TEXT_MAX];
+        moop_number_text(a, ta, sizeof ta);
+        snprintf(err, errlen, "%s over 0 divides by 0", ta);
+        return false;
+    }
+    MoopNumber inverse = { b.p < 0 ? -b.q : b.q, b.p < 0 ? -b.p : b.p };
+    return product(a, inverse, out) || too_large(a, "over", b, err, errlen);
 }
 
 size_t moop_number_text(MoopNumber n, char *buf, size_t cap)

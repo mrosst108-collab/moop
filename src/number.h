@@ -15,7 +15,7 @@
  * This is a user-layer value module: it computes on values in RAM and
  * never touches the tapes.
  *
- * Internally, reading a literal works on 128-bit magnitudes. Those are
+ * Internally, reading and arithmetic work on 128-bit magnitudes. Those are
  * the compiler's own 128-bit integers where it has them, and otherwise a
  * portable two-word implementation; compiling with MOOP_PORTABLE_WIDE
  * forces the portable one. Nothing of either appears in this interface. */
@@ -41,6 +41,18 @@ bool moop_number_is_whole(MoopNumber n);
 
 /* Exact equality. Canonical form makes it a comparison of parts. */
 bool moop_number_equal(MoopNumber a, MoopNumber b);
+
+/* Arithmetic (F5, F10). The result is exact, and is refused, with a
+ * reason in err, if and only if its reduced value is outside the bounds.
+ * Dividing by 0 is always refused. */
+bool moop_number_plus(MoopNumber a, MoopNumber b, MoopNumber *out,
+                      char *err, size_t errlen);
+bool moop_number_minus(MoopNumber a, MoopNumber b, MoopNumber *out,
+                       char *err, size_t errlen);
+bool moop_number_times(MoopNumber a, MoopNumber b, MoopNumber *out,
+                       char *err, size_t errlen);
+bool moop_number_over(MoopNumber a, MoopNumber b, MoopNumber *out,
+                      char *err, size_t errlen);
 
 /* The canonical text (F8): an integer when q is 1, otherwise p/q, with
  * the sign on p. It reads back as an equal number. Returns the length

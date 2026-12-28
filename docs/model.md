@@ -269,7 +269,7 @@ delegation trees) → protos all the way down.
 ## What the core is, and what a program reaches
 
 The sections above describe the substrate. This one says how much of it
-a moop program can use in 0.10.2, so that a property of the machine is
+a moop program can use in 0.11.0, so that a property of the machine is
 not read as a feature of the language. Each statement was checked
 against the interpreter on 2026-11-24.
 
@@ -307,7 +307,7 @@ where they lie.
 
 **What a session does not use.** The interpreter calls none of
 `moop_core_step_back`, `moop_core_prune`, `moop_core_run` and
-`moop_core_epoch`; `tests/test_core.c` exercises them. So in 0.10.2:
+`moop_core_epoch`; `tests/test_core.c` exercises them. So in 0.11.0:
 
 - **No moop program can run a body backward.** The round trip, the
   birth undone in the trace and "undo the reversible steps and the
@@ -330,7 +330,7 @@ shared trace holds to this one.
 
 **What a draw can be used for.** A draw is a truth value. A program can
 print it, name it, compare it with `equals` and combine it with the
-logic words. Nothing in 0.10.2 chooses what runs next from a truth
+logic words. Nothing in 0.11.0 chooses what runs next from a truth
 value, so a draw cannot steer a program. With the measurements below,
 that bounds what `maybe` is for today. A derivation of choice is
 drafted for ruling in `docs/choice.md`; nothing in it is adopted.
@@ -438,7 +438,7 @@ homoiconicity; it bounds what draws may be used for.
   compile to tape states. What remains open is whether the tapes can be
   programmed at all (above).
 - Whether a session should prune its bodies, and whether a program
-  should be able to run a body backward. Neither happens in 0.10.2
+  should be able to run a body backward. Neither happens in 0.11.0
   (above). A prune would be visible to a program, since it clears the
   unmarked cells of loop A, which `value` reads. Measured on the
   interpreter's world (`docs/comparisons/experiments/prune_visible.c`):

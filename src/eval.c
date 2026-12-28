@@ -378,6 +378,15 @@ static const struct {
     { "nor", moop_nor }, { "xor", moop_xor },
 };
 
+/* Arithmetic on numbers: two-place, so irreversible, like the logic. */
+static const struct {
+    const char *name;
+    bool (*fn)(MoopNumber, MoopNumber, MoopNumber *, char *, size_t);
+} number_words[] = {
+    { "plus", moop_number_plus }, { "minus", moop_number_minus },
+    { "times", moop_number_times }, { "over", moop_number_over },
+};
+
 /* A message that takes something: `box add 5`. The receiver is
  * evaluated, then the argument, then the message is dispatched. Eager:
  * whatever evaluating the argument did (a birth steps its generator's
@@ -419,9 +428,24 @@ static bool eval_tell(const MoopAst *ast, const MoopNode *node,
                  "equals, not \"%.*s\"", (int)node->len, node->start);
         return false;
     }
-    if (recv.kind != MOOP_VAL_PROTO) {
-        snprintf(err, errlen, "a number answers equals, not \"%.*s\"",
-                 (int)node->len, node->start);
+    if (recv.kind == MOOP_VAL_NUMBER) {
+        /* built-in messages on numbers; the words are not reserved */
+        for (size_t i = 0; i < sizeof number_words / sizeof number_words[0];
+             i++) {
+            if (!same_word(number_words[i].name, node->start, node->len))
+                continue;
+            if (arg.kind != MOOP_VAL_NUMBER) {
+                snprintf(err, errlen, "%s relates two numbers",
+                         number_words[i].name);
+                return false;
+            }
+            *out = (MoopValue){ .kind = MOOP_VAL_NUMBER };
+            return number_words[i].fn(recv.number, arg.number, &out->number,
+                                      err, errlen);
+        }
+        snprintf(err, errlen,
+                 "a number answers plus, minus, times, over and equals, "
+                 "not \"%.*s\"", (int)node->len, node->start);
         return false;
     }
 

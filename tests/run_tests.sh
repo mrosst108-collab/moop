@@ -14,7 +14,7 @@ check() {
     fi
 }
 
-check "--version prints version" "moop 0.10.2" "$("$BIN" --version)"
+check "--version prints version" "moop 0.11.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
 # Artifact identity only: the copy of the wiring-1 trace kept by the related
 # Selvage tree is moop's file, byte for byte. This runs neither language;
@@ -110,8 +110,7 @@ check "what a message takes is named by a word" "error: the word after add names
 check "a parameter is its own body's: another body does not see it" "error: unknown name 'n'" "$(printf "${A}box peek n is ask look\nbox ask look is n\nbox peek 5\nquit\n" | "$BIN" 2>&1 >/dev/null)"
 check "logic relates truths only" "error: and relates two truths" "$(printf 'c is a world\nt is c inherits world\nt and c\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "a truth value answers only the logic words and equals" "error: a truth value answers and, or, nand, nor, xor and equals, not \"add\"" "$(printf 'c is a world\nt is c inherits world\nt add 5\nquit\n' | "$BIN" 2>&1 >/dev/null)"
-check "a number answers only equals (no arithmetic until Stage 3)" "error: a number answers equals, not \"add\"" "$(printf '5 add 3\nquit\n' | "$BIN" 2>&1 >/dev/null)"
-check "nor plus" "error: a number answers equals, not \"plus\"" "$(printf '5 plus 3\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a number answers its built-in messages and no others" "error: a number answers plus, minus, times, over and equals, not \"add\"" "$(printf '5 add 3\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 
 # arity across inheritance (ruled 2026-11-18): the nearest teaching decides,
 # a mismatch is refused, and dispatch never falls back to an ancestor's teaching
@@ -154,6 +153,16 @@ check "equals takes something" "error: equals takes something: write it after eq
 check "a body takes no fraction" "error: an 8-cell loop carries whole numbers from 0 to 255" "$(printf 'box is a world\n1/2 mirrors box\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "nor a negative number" "error: an 8-cell loop carries whole numbers from 0 to 255" "$(printf 'box is a world\n-1 mirrors box\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "a number that is a whole number still deposits" "yes" "$(v=$(printf 'box is a world\nbox ask value\n10/2 mirrors box\nbox ask value\n5 mirrors box\nbox ask value\nquit\n' | "$BIN" 2>/dev/null | sed -e '1,2d' -e 's/moop> //g' -e '/^$/d' | grep -v proto | tr '\n' ' '); set -- $v; [ "$1" = "$3" ] && [ "$1" != "$2" ] && echo yes)"
+
+# arithmetic (0.11.0; docs/foundations.md, Stage 3)
+check "arithmetic, as a program" "$(cat $P/arithmetic.out)" "$("$BIN" $P/arithmetic.moop 2>&1)"
+check "dividing by 0 is refused" "error: 5 over 0 divides by 0" "$(printf '5 over 0\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a result that does not fit is refused whole" "error: 9223372036854775807 plus 1 cannot be represented: reduced, its numerator and denominator must be at most 9223372036854775807" "$(printf '9223372036854775807 plus 1\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "an intermediate step that does not fit is refused, though the end would" "1" "$(printf '9223372036854775807 times 2 over 2\nquit\n' | "$BIN" 2>&1 >/dev/null | grep -c '^error: 9223372036854775807 times 2 cannot')"
+check "arithmetic takes numbers only" "error: plus relates two numbers" "$(printf '5 plus true\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "not protos" "error: times relates two numbers" "$(printf '5 times world\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a truth value does no arithmetic" "error: a truth value answers and, or, nand, nor, xor and equals, not \"plus\"" "$(printf 'true plus 5\nquit\n' | "$BIN" 2>&1 >/dev/null)"
+check "a number cannot be taught arithmetic" "error: only protos host messages" "$(printf '5 plus n is n\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 
 # full-line comments (0.9.0; docs/foundations.md, F1-F3)
 check "comments, inside and outside blocks, as a program" "$(cat $P/comments.out)" "$("$BIN" $P/comments.moop 2>&1)"
