@@ -22,7 +22,7 @@ messages.
 |---|---|---|---|---|
 | `ask` | `->` | message passing | asymmetric | user (irreversible) |
 | `inherits` | `<-` | lineage predicate | asymmetric | user (irreversible) |
-| `mirrors` | `<->` | bijection (every built form an involution) | symmetric | system (reversible) for bodies; certified in the user layer for numbers (ruled 2026-11-24) |
+| `mirrors` | `<->` | bijection (on bodies an involution; between messages on numbers, a derived inverse) | symmetric | system (reversible) for bodies; certified in the user layer for numbers (ruled 2026-11-24) |
 | `is` | — | identity | asymmetric | binding |
 | `a` / `an` | — | birth | prefix | generation (the bridge) |
 
@@ -48,6 +48,8 @@ in their shape — the two-layer model surfacing in the syntax:
   reversible core. Every implemented form is an **involution**: applying
   the same `<->` twice is the identity, so "bijective" is a tested fact.
   An involution is its own inverse; a general bijection need not be.
+  Between messages (`world celsius mirrors fahrenheit`), the two are
+  inverse bijections, and mirroring is the involution.
   **What `mirrors` means (ruled 2026-11-24; `foundations.md`):** a
   certified bijection, applied twice the identity on its domain. Every
   form needs a certificate that it loses nothing: on bodies, that it is
@@ -426,6 +428,11 @@ Comments (0.9.0) are full lines only; a `;` after code is refused.
   are reserved literals; every number and truth prints as text that
   reads back equal; `equals` is innate on every kind, with protos by
   identity.
+- Certified mirrors on numbers (F11 to F14, U2; built in 0.12.0):
+  `receiver m mirrors f` is a whole statement that teaches `m` as the
+  derived inverse of `f`. At each send the nearest teaching of `f` is
+  found from the receiver, certified step by step, reversed and
+  inverted. Nothing is cached, and no taught chain becomes a value.
 - Comments (ratified as F1 to F3 of `foundations.md`, built in 0.9.0):
   full lines beginning with `;`, set aside before blocks are considered,
   so they leave a block open; a blank line still closes one; a `;` after
@@ -436,12 +443,11 @@ Comments (0.9.0) are full lines only; a `;` after code is refused.
 The items below that concern literals, arithmetic and invertible
 functions are treated together in `foundations.md`, ratified on
 2026-11-18 and built stage by stage. Stage 1 (comments, 0.9.0), Stage
-2 (values, 0.10.0) and Stage 3 (arithmetic, 0.11.0) are built; certified
-mirrors are not.
+2 (values, 0.10.0), Stage 3 (arithmetic, 0.11.0) and Stage 4 (certified
+mirrors, 0.12.0) are built.
 
-- General invertible functions under `<->` (`celsius <-> fahrenheit`):
-  the primitive involutions exist (deposit, exchange); composing them
-  into definable bijections is the next design step.
+- Invertible functions beyond arithmetic on numbers. Settled for numbers
+  (below); what else could carry a certificate is open.
 - Whether inheritance interacts with `<->` (bijective inheritance would be
   strange — flag if it ever seems tempting).
 - Reflection: `is` stores chains as data, but the surface language

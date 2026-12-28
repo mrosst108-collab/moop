@@ -4,8 +4,8 @@
 with the qualifications recorded here, and so are U1 to U4. F7 (text)
 is deferred. What `mirrors` means was ruled on 2026-11-24 and
 is recorded below. **Built: Stage 1 (comments, 0.9.0), Stage 2 (values,
-0.10.0) and Stage 3 (arithmetic, 0.11.0). Stage 4 (certified mirrors) is
-not built and not yet authorized.** The rulings settle the design;
+0.10.0), Stage 3 (arithmetic, 0.11.0) and Stage 4 (certified mirrors,
+0.12.0).** The rulings settle the design;
 building it is authorized stage by stage, in the order of the plan at
 the end, and never all at once. U1's bound on reading literals and the
 testing arrangement were confirmed on the same day.
@@ -550,8 +550,9 @@ authorization before it starts. The order is fixed by dependency.
     (23 before). They include 52,106 generated steps, whose results are
     all canonical and undone by the inverse step;
   - the independent model, `tests/model/arithmetic.py`, seeds 1, 2 and
-    3: 12,000 chains of 1 to 6 steps, most of them near the bounds. Each is run written out and as a taught body, and all 24,000
-    results are as the model says, native and portable: 5,342 chains
+    3: 12,000 chains of 1 to 6 steps, most of them near the bounds.
+    Each is run written out and as a taught body, and all 24,000 results
+    are as the model says, native and portable: 5,342 chains
     give values, 6,603 do not fit and 55 divide by 0;
   - `tests/model/literals.py`, seeds 1, 2 and 3: unchanged, 9,000 of
     9,000 in both builds;
@@ -569,7 +570,32 @@ authorization before it starts. The order is fixed by dependency.
   and receiver-first order still pass; the random-pipeline script and
   its fractions model.
 
-**Stage 4. Certified mirrors (F11 to F14, U2).**
+**Stage 4. Certified mirrors (F11 to F14, U2). Authorized 2026-12-28; built in 0.12.0.**
+- *Validation:*
+  - smoke checks: 165 of 165 pass (136 before); C unit tests: 110 of 110
+    (108 before); number unit tests unchanged, 32 of 32 in each build;
+  - the independent model, `tests/model/mirrors.py`, seeds 1, 2 and 3:
+    4,500 forwards. All 53,418 lines are as the model says, native and
+    portable, with 8,412 round trips and 10,262 refusals outside the
+    image. The arithmetic and literal models are unchanged;
+  - thirteen broken copies were each caught: `times 0` certified, steps
+    not reversed, steps not inverted, a mirror of a mirror inverted
+    again, the forward looked up from the world instead of the receiver,
+    a chain not starting from the parameter (missed at first, and a check
+    added), a block of two lines certified, a name accepted as an
+    argument, an old mirror surviving re-teaching, the form accepted in a
+    definition or a block, a trailing chain ignored, and circles not
+    detected (the copy never answers);
+  - clean under ASan and UBSan, leak check and the model included; no
+    warnings under GCC 13 or Clang 18.
+
+  Three details were settled in the build:
+  - **When a mirror is refused.** Certification is performed at each send
+    and only there, so a mirror may be taught before its forward, and a
+    bad forward is refused when the mirror is sent.
+  - **A mirror of a mirror** runs the original's steps forward, and only
+    if the original is certified.
+  - **No steps at all** (`same n is n`) is the identity, and is certified.
 - *Change:* the parser reads the U2 statement; a mirror teaching holds
   its forward's name; the derivation certifies, reverses and inverts at
   each send, and refuses cycles.

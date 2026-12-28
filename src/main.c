@@ -177,7 +177,8 @@ static void collect_block(Reader *r, const MoopAst *head_src)
             report(r, r->line, err);
             goto out;
         }
-        if (ast.nodes[ast.root].kind == MOOP_NODE_IS) {
+        MoopNodeKind kind = ast.nodes[ast.root].kind;
+        if (kind == MOOP_NODE_IS || kind == MOOP_NODE_MIRROR) {
             report(r, r->line, "definitions cannot nest (yet)");
             goto out;
         }

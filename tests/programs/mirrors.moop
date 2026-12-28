@@ -1,0 +1,65 @@
+; Certified mirrors on numbers (docs/foundations.md, Stage 4). Nothing
+; here depends on the wiring.
+
+; a mirror may be taught before its forward: it is derived when it is sent
+world celsius mirrors fahrenheit
+world fahrenheit c is c times 9/5 plus 32
+
+; the acceptance case, in both directions
+world fahrenheit 100
+world celsius 212
+world fahrenheit -40
+world celsius -40
+world celsius 98
+world fahrenheit 110/3
+world celsius 98 equals 110/3
+
+; the mirror of a mirror is the original
+world again mirrors celsius
+world again 100
+
+; an answer continues a chain
+world fahrenheit 37 equals 493/5
+world celsius 212 plus 1
+
+; a child's own forward gives the child its own mirror
+lab is a world
+lab celsius 212
+lab fahrenheit c is c plus 1
+lab celsius 212
+world celsius 212
+
+; re-teaching the forward changes the mirror: nothing is cached
+world fahrenheit c is c minus 5 over 2
+world celsius 10
+world again 25
+lab celsius 212
+
+; a one-line block is one chain, and no steps at all is the identity
+world double n is
+    n times 2
+
+world half mirrors double
+world half 7
+world same n is n
+world back mirrors same
+world back 7
+
+; re-teaching a mirror as an ordinary message, and back
+world half n is n times 100
+world half 7
+world half <-> double
+world half 7
+
+; the edges of the domain: what the forward reaches comes back
+world far n is n plus 1
+world near mirrors far
+world far 9223372036854775806
+world near 9223372036854775807
+world near -9223372036854775806
+
+; numbers are mirrored by teachings; bodies are still mirrored by gates
+box is a world
+n is box ask value
+5 mirrors box ask value equals n
+5 mirrors box ask value equals n

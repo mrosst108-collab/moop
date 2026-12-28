@@ -45,6 +45,7 @@ typedef struct {
     char *err;
     size_t errlen;
     bool failed;
+    bool in_body;   /* parsing what `is` defines, not the statement */
 } Parser;
 
 static void fail(Parser *p, const char *msg)
@@ -171,6 +172,37 @@ static bool refuse_after(Parser *p, int left, MoopToken tok)
     return false;
 }
 
+/* `receiver WORD mirrors` has been read up to `mirrors`: what is left of
+ * the statement is the forward's name. */
+static int parse_mirror(Parser *p, int receiver, MoopToken word)
+{
+    char msg[MOOP_ERR_MAX];
+    if (p->in_body) {
+        fail(p, "definitions cannot nest (yet)");
+        return -1;
+    }
+    advance(p); /* mirrors */
+    if (peek(p).kind != MOOP_TOK_WORD) {
+        snprintf(msg, sizeof msg,
+                 "%.*s is taught as a mirror here: after mirrors comes the "
+                 "name of the message it undoes", (int)word.len, word.start);
+        fail(p, msg);
+        return -1;
+    }
+    int forward = parse_term(p);
+    if (!p->failed && peek(p).kind != MOOP_TOK_END) {
+        snprintf(msg, sizeof msg,
+                 "teaching %.*s as a mirror is a whole statement: nothing "
+                 "can follow it", (int)word.len, word.start);
+        fail(p, msg);
+        return -1;
+    }
+    return add_node(p, (MoopNode){
+        .kind = MOOP_NODE_MIRROR, .start = word.start, .len = word.len,
+        .left = receiver, .right = forward,
+    });
+}
+
 static int parse_chain(Parser *p)
 {
     int left;
@@ -195,6 +227,8 @@ static int parse_chain(Parser *p)
             return left;
         }
         advance(p);
+        if (kind == MOOP_NODE_TELL && peek(p).kind == MOOP_TOK_BIJECT)
+            return parse_mirror(p, left, op);
         if (kind == MOOP_NODE_TELL && !starts_term(peek(p).kind)) {
             /* a word in operator position, and no argument after it */
             if (refuse_after(p, left, op))
@@ -280,6 +314,7 @@ bool moop_parse(const char *src, MoopAst *ast, char *err, size_t errlen)
             fail(&p, "only names and messages can be defined");
         } else {
             advance(&p); /* is */
+            p.in_body = true;
             int body = peek(&p).kind == MOOP_TOK_END ? -1 : parse_chain(&p);
             p.ast->root = add_node(&p, (MoopNode){
                 .kind = MOOP_NODE_IS,
