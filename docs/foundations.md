@@ -3,11 +3,12 @@
 **Status: ratified 2026-11-18.** F1 to F6 and F8 to F14 are adopted,
 with the qualifications recorded here, and so are U1 to U4. F7 (text)
 is deferred. What `mirrors` means was ruled on 2026-11-24 and
-is recorded below. **Nothing is implemented.** The rulings settle the design;
+is recorded below. **Built: Stage 1 (comments, 0.9.0), Stage 2 (values,
+0.10.0) and Stage 3 (arithmetic, 0.11.0). Stage 4 (certified mirrors) is
+not built and not yet authorized.** The rulings settle the design;
 building it is authorized stage by stage, in the order of the plan at
 the end, and never all at once. U1's bound on reading literals and the
-testing arrangement were confirmed on the same day, and Stage 1 is
-authorized.
+testing arrangement were confirmed on the same day.
 
 The ruling covered the common architecture, and it keeps the fourteen
 decisions as separate entries so that approving one does not blur
@@ -541,7 +542,27 @@ authorization before it starts. The order is fixed by dependency.
 - *Not included:* arithmetic. Numbers answer only `equals` in this
   stage.
 
-**Stage 3. Arithmetic (F10, U3).**
+**Stage 3. Arithmetic (F10, U3). Authorized 2026-12-28; built in 0.11.0.**
+- *Validation:*
+  - smoke checks: 136 of 136 pass (129 before); C unit tests: 108 of
+    108, unchanged;
+  - number unit tests: 32 of 32 pass in each build, native and portable
+    (23 before). They include 52,106 generated steps, whose results are
+    all canonical and undone by the inverse step;
+  - the independent model, `tests/model/arithmetic.py`, seeds 1, 2 and
+    3: 12,000 chains of 1 to 6 steps, most of them near the bounds. Each is run written out and as a taught body, and all 24,000
+    results are as the model says, native and portable: 5,342 chains
+    give values, 6,603 do not fit and 55 divide by 0;
+  - `tests/model/literals.py`, seeds 1, 2 and 3: unchanged, 9,000 of
+    9,000 in both builds;
+  - ten broken copies were each caught: bounds checked before reduction,
+    the bound off by one, `minus` reversed, a sum with the wrong sign, a
+    sign left on the denominator, 0 over 0 let through, a lost carry in
+    the portable product and a lost borrow in the portable subtraction
+    (each caught only by the portable build), the argument evaluated
+    before the receiver, and arithmetic on a truth value;
+  - clean under ASan and UBSan, leak check and the arithmetic model
+    included; no warnings under GCC 13 or Clang 18.
 - *Change:* numbers answer `plus`, `minus`, `times` and `over` through
   `src/number.c`.
 - *Tests:* the arithmetic list; the 0.8.0 checks for eager evaluation

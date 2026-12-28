@@ -28,7 +28,7 @@ the machine's single, explicit act of forgetting.
 
 **These are properties of the core, shown by its C tests.** A moop
 program reaches the core through four things only: births, `maybe`,
-`value` and `mirrors`. In 0.10.2 it cannot run a body backward, and no
+`value` and `mirrors`. In 0.11.0 it cannot run a body backward, and no
 body is pruned during a session. The core is also one fixed circuit
 applied again and again: CCNOT is a universal gate, but it has not been
 shown that this machine can be programmed.
@@ -44,7 +44,7 @@ and not a source of randomness. See [docs/model.md](docs/model.md) for
 the wiring and open design questions.
 
 **The language, described:** [docs/language.md](docs/language.md), a
-single readable description of moop 0.10.2, whose examples all run as
+single readable description of moop 0.11.0, whose examples all run as
 written.
 
 ## Building
@@ -61,8 +61,9 @@ make clean
 ```
 
 Numbers are exact rationals (`9/5`, `-7`), and `true` and `false` are
-literals; `2/3 equals 4/6` is `true`. Arithmetic is ratified, not yet
-built.
+literals; `2/3 equals 4/6` is `true`. Numbers answer `plus`, `minus`,
+`times` and `over`, exactly and from left to right:
+`100 times 9/5 plus 32` is 212, and `2 plus 3 times 4` is 20.
 
 A file is a session without the banner and the prompts: each statement
 that is not a definition prints its value. A file stops at its first

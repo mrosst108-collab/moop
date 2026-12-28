@@ -22,7 +22,7 @@ line from the split.
 ## Ratified rulings
 
 The maintainer confirmed on 2026-12-27 that the November rulings are
-theirs, and ruled the last three rows.
+theirs, and made the December rulings below.
 
 | Ruling | Date | Record |
 |---|---|---|
@@ -30,12 +30,13 @@ theirs, and ruled the last three rows.
 | Stray indentation, overlong lines, NUL bytes and unreadable input are refused | 2026-11-18 | `syntax.md` |
 | A message takes at most one argument (Q1 to Q5); shadowing; arity from the nearest teaching | 2026-11-18 | `arguments.md` |
 | Values, truth literals, printing and equality (F4 to F6, F8, F9) | 2026-11-18 | `foundations.md` |
-| Arithmetic and derived mirrors (F10 to F14, U1 to U4); F10 to F14 are not built | 2026-11-18 | `foundations.md` |
+| Arithmetic and derived mirrors (F10 to F14, U1 to U4); F10 is built in 0.11.0, F11 to F14 are not | 2026-11-18 | `foundations.md` |
 | Text is deferred (F7) | 2026-11-18 | `foundations.md` |
 | `mirrors` is a certified bijection: applied twice, it is the identity on its domain | 2026-11-24 | `foundations.md` |
 | Reflection stays deferred until the maintainer lifts the deferral | 2026-12-27 | here; `foundations.md`, F11 to F14 |
 | `<-` asks about established lineage and does not create it | 2026-12-27 | here; `syntax.md` |
 | Words are canonical; arrows are exact aliases | 2026-12-27 | here; `syntax.md` |
+| Stage 3, arithmetic, may be built; Stage 4 still needs its own authorization | 2026-12-28 | `foundations.md` |
 
 ## Proposed on a line, not adopted
 

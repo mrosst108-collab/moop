@@ -338,9 +338,13 @@ protos.
 
   `equals` cannot be taught (*equals is innate*) and takes something,
   so it is never sent with `ask`.
-- **Numbers answer only `equals`** in this version. Arithmetic is
-  ratified and comes in Stage 3, and the interpreter says so: *a number
-  answers equals, not "plus"*.
+- **Numbers answer `plus`, `minus`, `times` and `over`** (F10, U3; built
+  in 0.11.0), as built-in messages that take one number. There is no new
+  grammar: chains read left to right, so `2 plus 3 times 4` is 20, and
+  negation is `0 minus x`. Each result is reduced before the next step
+  uses it, and is refused only when the reduced value does not fit
+  (*cannot be represented*) or the step divides by 0. The words are not
+  reserved, so a proto may be taught them.
 - **A body still carries whole numbers from 0 to 255.** A fraction or a
   negative number is refused (*an 8-cell loop carries whole numbers from
   0 to 255*); `10/2` is 5 and deposits as 5.
@@ -431,8 +435,9 @@ Comments (0.9.0) are full lines only; a `;` after code is refused.
 
 The items below that concern literals, arithmetic and invertible
 functions are treated together in `foundations.md`, ratified on
-2026-11-18 and built stage by stage. Stage 1 (comments, 0.9.0) and Stage
-2 (values, 0.10.0) are built; arithmetic and certified mirrors are not.
+2026-11-18 and built stage by stage. Stage 1 (comments, 0.9.0), Stage
+2 (values, 0.10.0) and Stage 3 (arithmetic, 0.11.0) are built; certified
+mirrors are not.
 
 - General invertible functions under `<->` (`celsius <-> fahrenheit`):
   the primitive involutions exist (deposit, exchange); composing them

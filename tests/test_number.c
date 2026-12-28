@@ -46,6 +46,30 @@ static bool prints(const char *text, const char *expected)
     return strcmp(out, expected) == 0;
 }
 
+typedef bool Op(MoopNumber, MoopNumber, MoopNumber *, char *, size_t);
+
+/* a op b is `expected`, all written as literals */
+static bool gives(const char *a, Op *op, const char *b, const char *expected)
+{
+    MoopNumber x, y, z, want;
+    char err[256];
+    return moop_number_read(a, strlen(a), &x, err, sizeof err) &&
+           moop_number_read(b, strlen(b), &y, err, sizeof err) &&
+           moop_number_read(expected, strlen(expected), &want, err,
+                            sizeof err) &&
+           op(x, y, &z, err, sizeof err) && moop_number_equal(z, want);
+}
+
+/* a op b is refused, and the reason contains `why` */
+static bool declines(const char *a, Op *op, const char *b, const char *why)
+{
+    MoopNumber x, y, z;
+    char err[256] = "";
+    return moop_number_read(a, strlen(a), &x, err, sizeof err) &&
+           moop_number_read(b, strlen(b), &y, err, sizeof err) &&
+           !op(x, y, &z, err, sizeof err) && strstr(err, why) != NULL;
+}
+
 static int64_t gcd64(int64_t a, int64_t b)
 {
     if (a < 0)
@@ -173,6 +197,81 @@ int main(void)
            cases, canonical, round_trips);
     check(canonical == cases && round_trips == cases,
           "20000 generated literals are canonical and read back equal");
+
+    /* arithmetic (F5, F10) */
+#define MAX "9223372036854775807"
+#define NO "cannot be represented"
+    Op *plus = moop_number_plus, *minus = moop_number_minus;
+    Op *times = moop_number_times, *over = moop_number_over;
+    check(gives("1/3", plus, "1/3", "2/3") && gives("-7", plus, "3", "-4") &&
+              gives("7", plus, "-9", "-2") && gives("-1/2", plus, "-1/3", "-5/6") &&
+              gives("1/2", plus, "-1/2", "0"),
+          "plus, with every pair of signs, reduces its result");
+    check(gives("3", minus, "7", "-4") && gives("-3", minus, "-7", "4") &&
+              gives("0", minus, "9/5", "-9/5") && gives("5", minus, "5", "0"),
+          "minus takes the argument from the receiver");
+    check(gives("-3/4", times, "2/9", "-1/6") && gives("-2", times, "-3", "6") &&
+              gives("0", times, "-5", "0") && gives("5", times, "0", "0"),
+          "times, with signs and zeros");
+    check(gives("3", over, "4", "3/4") && gives("3", over, "-4", "-3/4") &&
+              gives("-3/2", over, "-9/4", "2/3") && gives("0", over, "-5", "0"),
+          "over keeps the denominator positive");
+    check(declines("5", over, "0", "5 over 0 divides by 0") &&
+              declines("0", over, "0", "divides by 0"),
+          "dividing by 0 is refused, for 0 too");
+    check(gives(MAX, plus, "0", MAX) && gives("-" MAX, plus, MAX, "0") &&
+              gives("9223372036854775806", plus, "1", MAX) &&
+              gives("-9223372036854775806", minus, "1", "-" MAX) &&
+              gives(MAX, times, "-1", "-" MAX) &&
+              gives(MAX, times, "1/" MAX, "1") &&
+              gives(MAX, over, MAX, "1") && gives("1", over, MAX, "1/" MAX) &&
+              gives("1/" MAX, over, "1/" MAX, "1") &&
+              gives("1/" MAX, minus, "1/" MAX, "0") &&
+              gives(MAX "/2", times, "2/" MAX, "1"),
+          "results at the bounds are exact");
+    check(declines(MAX, plus, "1", NO) && declines("-" MAX, minus, "1", NO) &&
+              declines(MAX, times, "2", NO) && declines(MAX, times, "-" MAX, NO) &&
+              declines("1/" MAX, over, "2", NO) &&
+              declines("1/" MAX, times, "1/" MAX, NO) &&
+              declines("1/" MAX, over, MAX, NO) &&
+              declines(MAX, plus, "1/2", NO),
+          "one past the bounds is refused, in either part");
+    check(gives("4000000000000000001/2", plus, "-6000000000000000001/3", "1/6"),
+          "a result that fits is given, however large its unreduced parts");
+
+    /* on generated operands: where a step succeeds, its inverse step gives
+     * the operand back, and every result is canonical */
+    int steps = 0, back_ok = 0, canon_ok = 0;
+    for (int i = 0; i < cases; i++) {
+        int64_t v[4];
+        for (int k = 0; k < 4; k++) {
+            state = state * 6364136223846793005u + 1442695040888963407u;
+            v[k] = (int64_t)(state >> 1) >> (i % 2 ? state % 63 : 31 + state % 32);
+        }
+        char la[64], lb[64];
+        snprintf(la, sizeof la, "%s%" PRId64 "/%" PRId64, i & 2 ? "-" : "",
+                 v[0], v[1] == 0 ? 1 : v[1]);
+        snprintf(lb, sizeof lb, "%s%" PRId64 "/%" PRId64, i & 4 ? "-" : "",
+                 v[2] == 0 ? 1 : v[2], v[3] == 0 ? 1 : v[3]);
+        MoopNumber a, b, r, back;
+        if (!moop_number_read(la, strlen(la), &a, err, sizeof err) ||
+            !moop_number_read(lb, strlen(lb), &b, err, sizeof err))
+            continue;
+        Op *there[] = { plus, minus, times, over };
+        Op *home[] = { minus, plus, over, times };
+        for (int k = 0; k < 4; k++) {
+            if (!there[k](a, b, &r, err, sizeof err))
+                continue;
+            steps++;
+            canon_ok += r.q > 0 && gcd64(r.p, r.q) == 1;
+            back_ok += home[k](r, b, &back, err, sizeof err) &&
+                       moop_number_equal(back, a);
+        }
+    }
+    printf("generated steps: %d, canonical %d, undone %d\n",
+           steps, canon_ok, back_ok);
+    check(steps > cases && canon_ok == steps && back_ok == steps,
+          "generated results are canonical, and the inverse step undoes them");
 
     return failures;
 }

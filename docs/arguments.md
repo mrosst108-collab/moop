@@ -359,4 +359,5 @@ checks 88 to 93, C unit tests unchanged at 95.
 ## Still open
 
 - Arrow spellings: the word operators have none.
-- Arithmetic on numbers, and which of it is the user layer's.
+- Arithmetic on numbers was open here. It is settled by F10 of
+  `foundations.md` (all of it is the user layer's) and built in 0.11.0.

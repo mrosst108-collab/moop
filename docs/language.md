@@ -1,6 +1,6 @@
-# The moop language (version 0.10.2)
+# The moop language (version 0.11.0)
 
-This describes moop as it stands in 0.10.2, for someone who wants to
+This describes moop as it stands in 0.11.0, for someone who wants to
 read or write it. The reasons behind each decision are in `syntax.md`,
 `arguments.md` and `foundations.md`. The machine underneath is in
 `model.md`. The method that admits or removes a feature is in
@@ -152,6 +152,26 @@ Values of different kinds are always unequal. `equals` cannot be taught.
 5 equals true                        → false
 ```
 
+### Arithmetic
+
+Numbers answer `plus`, `minus`, `times` and `over`. Each takes one
+number.
+
+```
+1/3 plus 1/3                         → 2/3
+100 times 9/5 plus 32                → 212
+2 plus 3 times 4                     → 20
+0 minus 9/5                          → -9/5
+world fahrenheit c is c times 9/5 plus 32
+world fahrenheit -40                 → -40
+```
+
+- **Left to right, with no precedence.** `2 plus 3 times 4` is 20, not
+  14. To group differently, name the part that comes first.
+- **Exact or refused.** A result is reduced, then checked against the
+  bounds above, before the next step uses it. It is refused only when it
+  does not fit, and dividing by 0 is always refused.
+
 ## Names and births
 
 `name is chain` binds a name, evaluating the right side now. Names are
@@ -218,6 +238,7 @@ outer name of the same spelling there.
 | `ask maybe` | a proto | Steps the proto's body once and observes one cell: a truth value. It is deterministic: an observation, not a random draw |
 | `ask value` | a proto | Reads the body's first tape as a whole number from 0 to 255 |
 | `equals x` | any value | Equality, as above |
+| `plus x`, `minus x`, `times x`, `over x` | a number | Exact arithmetic, as above. These words are not reserved |
 | `and`, `or`, `nand`, `nor`, `xor` | a truth value | Logic. Both sides are always evaluated, so nothing short-circuits. These words are not reserved |
 
 **Answering with the receiver.** A body cannot name its receiver, but
@@ -284,7 +305,7 @@ that fires into both.
 - **What a program reaches of this.** These are properties of the
   machine, shown by its C tests. A program reaches the machine through
   births, `ask maybe`, `ask value` and `mirrors`, and through nothing
-  else. In 0.10.2 a program cannot run a body backward, and no body is
+  else. In 0.11.0 a program cannot run a body backward, and no body is
   pruned while a program runs (`model.md`).
 - **Two memories, two logics.**
   - Gates act on the tapes; ordinary logic acts on values in memory.
@@ -309,7 +330,9 @@ a reason.
 | `box add 5 6` | *add takes one argument, and '6' would be a second* |
 | `box ask add`, when `add` takes something | *add takes something: write it after add, without ask* |
 | `box ask add 5` | *ask sends a message that takes nothing: to give add something, write it without ask* |
-| `5 plus 3` | *a number answers equals, not "plus"*. Arithmetic is not built yet |
+| `5 over 0` | *5 over 0 divides by 0* |
+| `5 plus true` | *plus relates two numbers* |
+| `9223372036854775807 plus 1` | *9223372036854775807 plus 1 cannot be represented*, and what the bounds are |
 | `5/0` | *5/0 has a denominator of 0* |
 | `a 5` | *births come from protos* |
 | `x is 5 ; five` | *unexpected character ';'* |
@@ -322,14 +345,13 @@ a reason.
 | Reserved operators | `is`, `ask` (`->`), `inherits` (`<-`), `mirrors` (`<->`) |
 | Reserved for birth | `a`, `an` |
 | Reserved values | `true`, `false` |
-| Built in, not reserved | `maybe`, `value`, `equals`, `and`, `or`, `nand`, `nor`, `xor` |
+| Built in, not reserved | `maybe`, `value`, `equals`, `plus`, `minus`, `times`, `over`, `and`, `or`, `nand`, `nor`, `xor` |
 | Predefined name | `world` |
 
 ## Not in the language yet
 
 | Feature | Status |
 |---|---|
-| Arithmetic: `plus`, `minus`, `times`, `over` on numbers | Ratified (`foundations.md`, F10); not yet built |
 | Certified inverses: `world celsius mirrors fahrenheit` | Ratified (F11 to F14, U2); not yet built |
 | Text values | Deferred, and so is its syntax |
 | Reflection: reading a taught body back as a value | Deferred |
