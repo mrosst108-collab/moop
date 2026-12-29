@@ -74,18 +74,49 @@ is discarded.
 - **Epoch.** One full alignment cycle, `lcm(len_a, len_b)` ticks — every
   cell of A has met every cell of B exactly once. `moop_core_run()`
   auto-prunes at each epoch boundary; `moop_core_prune()` prunes on demand.
+  Single steps never prune, so a core can pass its boundary;
+  `moop_core_settle()` prunes one that has reached *or passed* it. One
+  prune pays for every boundary crossed, because marks accumulate over the
+  whole span.
+- **The interpreter settles per statement.** Bodies past their epoch are
+  pruned when a statement succeeds, never inside it. A statement that
+  fails is stepped back exactly, so no prune may land on a path that can
+  still be undone (see *Statements*).
 - **Pruning is the sanctioned forgetting.** The reversible layer never
   loses information *except* here, explicitly — prunes are the system
-  layer's analogue of Bennett-style uncomputation checkpoints. The
-  step/step_back round-trip guarantee holds between prunes, not across
-  them. A prune resets marks and starts a fresh epoch, so causal status
-  must be re-earned each epoch.
+  layer's analogue of Bennett-style uncomputation checkpoints. The exact
+  step/step_back round trip holds between prunes, not across them. A prune
+  resets marks and starts a fresh epoch, so causal status must be
+  re-earned each epoch.
+- **Pruning is a quotient, not a loss of history.** moop keeps no history
+  log, so there is none to discard; a prune merges states that differ only
+  in inert cells. Start an epoch at state `s`, take `k` ticks, prune, and
+  take `k` ticks back: the result is `s` with its inert cells zeroed.
+  *Why:* an unmarked cell was never flipped, and whenever it held 1 as a
+  control its partner held 0, so zeroing it from the start changes no
+  firing. The zeroed start therefore runs forward to exactly the pruned
+  state, and ticks are bijective, so running back returns to it. This
+  covers one prune and pure ticks; crossing an earlier prune as well is
+  not guaranteed, since the later one may have zeroed cells that mattered
+  before it.
 
 Honest caveats of this initial design: an inert cell pruned today might
 have fired in a *future* epoch (its alignments repeat, but A's contents
 will have changed), so pruning trades never-yet-used information for a
 smaller live state; and marks are a conservative, monotone approximation
 (stepping backward also marks).
+
+## Statements
+
+A statement happens entirely or not at all. The evaluator journals each
+effect on a body (ticks, deposits, exchanges) before performing it; if the
+statement fails, it runs the inverses backward, last first. Nothing is
+staged and no tape is copied: reversibility already pays for the undo.
+Only causal marks are saved, since marking is monotone and has no inverse.
+A block definition is one statement.
+
+Hosted C handlers are not journaled. The interpreter hosts none today; one
+that touches a body must be journaled before it can be.
 
 ## Two memories, two logics
 
@@ -103,6 +134,12 @@ Segregation rules:
   touch RAM.
 - Irreversible operators act only on user-facing values; they must never
   write system memory.
+- Purity and reversibility are independent. AND is pure and still loses
+  information; what places an operator in a layer is whether its input can
+  be recovered, not whether it has side effects.
+- A controlled gate whose target is one of its controls would erase that
+  cell (`x ^= x`), so CNOT and CCNOT take controls by address and refuse
+  the alias before writing.
 - **Bridging is sanctioned only in one shape**: reversible effect inside,
   irreversible observation outside. MAYBE is the primitive bridge:
   `moop_maybe(core)` advances the reversible core one tick and observes the

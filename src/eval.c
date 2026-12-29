@@ -125,6 +125,97 @@ void moop_eval_init(void)
     current_receiver = w;
 }
 
+/* --- the statement journal -------------------------------------------
+ * A statement happens entirely or not at all. Every effect on a body is
+ * reversible, so failure needs no copy of the tapes: the journal lists
+ * the effects and rollback runs them backward, last first. Only marks are
+ * saved, because marking is monotone and has no inverse.
+ *
+ * Epochs settle when a statement succeeds, never inside one: a prune
+ * destroys information, so it must not land on a path that may still be
+ * rolled back.
+ *
+ * Any new way to touch a body has to be journaled here first. C-hosted
+ * handlers are not (the interpreter hosts none). */
+
+typedef enum { EFFECT_TICKS, EFFECT_DEPOSIT, EFFECT_EXCHANGE } EffectKind;
+
+typedef struct {
+    MoopCore *core;
+    MoopCore *other;       /* EXCHANGE: the second body */
+    unsigned long amount;  /* TICKS: how many; DEPOSIT: the value */
+    EffectKind kind;
+    bool marks_a[LEN_A], marks_b[LEN_B]; /* core's marks beforehand */
+} Effect;
+
+static Effect *journal;
+static size_t journal_n, journal_cap;
+
+/* Record an effect BEFORE performing it. On failure nothing is recorded
+ * and the caller must not perform it. */
+static bool journal_add(EffectKind kind, MoopCore *core, MoopCore *other,
+                        unsigned long amount)
+{
+    if (kind == EFFECT_TICKS && journal_n > 0) {
+        Effect *last = &journal[journal_n - 1];
+        if (last->kind == EFFECT_TICKS && last->core == core) {
+            last->amount += amount;
+            return true;
+        }
+    }
+    if (journal_n == journal_cap) {
+        size_t cap = journal_cap ? journal_cap * 2 : 16;
+        Effect *grown = realloc(journal, cap * sizeof *grown);
+        if (grown == NULL)
+            return false;
+        journal = grown;
+        journal_cap = cap;
+    }
+    Effect *e = &journal[journal_n++];
+    *e = (Effect){ .core = core, .other = other, .amount = amount,
+                   .kind = kind };
+    memcpy(e->marks_a, core->a.marks, sizeof e->marks_a);
+    memcpy(e->marks_b, core->b.marks, sizeof e->marks_b);
+    return true;
+}
+
+static void journal_rollback(void)
+{
+    while (journal_n > 0) {
+        const Effect *e = &journal[--journal_n];
+        switch (e->kind) {
+        case EFFECT_TICKS:
+            for (unsigned long i = 0; i < e->amount; i++)
+                moop_core_step_back(e->core);
+            break;
+        case EFFECT_DEPOSIT:
+            moop_encode_xor(e->core, e->amount);
+            break;
+        case EFFECT_EXCHANGE:
+            moop_exchange(e->core, e->other); /* marks travel back too */
+            break;
+        }
+        memcpy(e->core->a.marks, e->marks_a, sizeof e->marks_a);
+        memcpy(e->core->b.marks, e->marks_b, sizeof e->marks_b);
+    }
+}
+
+static void journal_commit(void)
+{
+    for (size_t i = 0; i < journal_n; i++)
+        moop_core_settle(journal[i].core);
+    journal_n = 0;
+}
+
+static bool finish_statement(bool ok)
+{
+    if (ok)
+        journal_commit();
+    else
+        journal_rollback();
+    return ok;
+}
+
 /* --- evaluation ------------------------------------------------------ */
 
 static MoopProto *birth_proto(MoopProto *generator)
@@ -135,7 +226,8 @@ static MoopProto *birth_proto(MoopProto *generator)
     bool *cb = malloc(LEN_B * sizeof *cb);
     bool *mb = malloc(LEN_B * sizeof *mb);
     MoopProtoMessage *table = malloc(TABLE_CAP * sizeof *table);
-    if (!p || !ca || !ma || !cb || !mb || !table) {
+    if (!p || !ca || !ma || !cb || !mb || !table ||
+        !journal_add(EFFECT_TICKS, &generator->core, NULL, LEN_A + LEN_B)) {
         free(p); free(ca); free(ma); free(cb); free(mb); free(table);
         return NULL;
     }
@@ -196,6 +288,10 @@ static bool eval_send(const MoopAst *ast, const MoopNode *node,
 
     /* dispatch: innate, then taught (delegating), then C-hosted */
     if (msg->len == 5 && memcmp(msg->start, "maybe", 5) == 0) {
+        if (!journal_add(EFFECT_TICKS, &recv.proto->core, NULL, 1)) {
+            snprintf(err, errlen, "out of memory");
+            return false;
+        }
         *out = (MoopValue){ .kind = MOOP_VAL_BOOL,
                             .truth = moop_maybe(&recv.proto->core) };
         return true;
@@ -350,6 +446,11 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
             !eval_node(ast, node->right, &r, err, errlen))
             return false;
         if (l.kind == MOOP_VAL_PROTO && r.kind == MOOP_VAL_PROTO) {
+            if (!journal_add(EFFECT_EXCHANGE, &l.proto->core,
+                             &r.proto->core, 0)) {
+                snprintf(err, errlen, "out of memory");
+                return false;
+            }
             moop_exchange(&l.proto->core, &r.proto->core);
             *out = l; /* the left body, so pipelines continue */
             return true;
@@ -366,6 +467,11 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
                 snprintf(err, errlen,
                          "an %zu-cell loop carries at most %lu",
                          body->proto->core.a.len, max);
+                return false;
+            }
+            if (!journal_add(EFFECT_DEPOSIT, &body->proto->core, NULL,
+                             (unsigned long)num->number)) {
+                snprintf(err, errlen, "out of memory");
                 return false;
             }
             moop_encode_xor(&body->proto->core,
@@ -406,11 +512,11 @@ bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
                char *err, size_t errlen)
 {
     *quiet = ast->nodes[ast->root].kind == MOOP_NODE_IS;
-    return eval_node(ast, ast->root, out, err, errlen);
+    return finish_statement(eval_node(ast, ast->root, out, err, errlen));
 }
 
-bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
-                     char *err, size_t errlen)
+static bool eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
+                       char *err, size_t errlen)
 {
     const MoopNode *root = &head->nodes[head->root];
     const MoopNode *lhs = &head->nodes[root->left];
@@ -444,4 +550,10 @@ bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
         return false;
     }
     return true;
+}
+
+bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
+                     char *err, size_t errlen)
+{
+    return finish_statement(eval_block(head, bodies, nbodies, err, errlen));
 }

@@ -66,6 +66,11 @@ x2=$(echo "$ex" | sed -n 3p); y2=$(echo "$ex" | sed -n 4p)
 check "body <-> body exchanges one way" "$x2" "$y1"
 check "body <-> body exchanges the other way" "$y2" "$x1"
 
+# a failed statement leaves no trace: later answers are unshifted
+clean=$(printf 'c is a world\nc ask maybe\nc ask maybe\nc ask maybe\nc ask maybe\nc ask value\nquit\n' | "$BIN" 2>/dev/null | grep -oE 'true|false|[0-9]+$')
+failed=$(printf 'c is a world\nc ask maybe ask bogus\nc ask maybe\nc ask maybe\nc ask maybe\nc ask maybe\nc ask value\nquit\n' | "$BIN" 2>/dev/null | grep -oE 'true|false|[0-9]+$')
+check "a failed statement does not shift later answers" "$clean" "$failed"
+
 # honesty: what is not implemented says so
 check "oversized values are refused, not truncated" "error: an 8-cell loop carries at most 255" "$(printf 'c is a world\n256 <-> c\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 check "number-number bijection is honestly absent" "error: a bijection relates a value and a body, or two bodies" "$(printf '1 <-> 2\nquit\n' | "$BIN" 2>&1 >/dev/null)"

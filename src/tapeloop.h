@@ -33,11 +33,13 @@
  * causally unrelated to the rest of the current state — zeroing them loses
  * only their own value, nothing about any other cell. Pruning is the one
  * sanctioned act of forgetting in the system layer: it is irreversible, it
- * starts a fresh causal epoch (marks and tick count reset), and the
- * step/step_back round-trip guarantee holds BETWEEN prunes, not across
- * them. moop_core_run() auto-prunes at every epoch boundary (one full
- * alignment cycle, lcm(len_a, len_b) ticks). Marks and ticks are heuristic
- * metadata, not part of the reversible state.
+ * starts a fresh causal epoch (marks and tick count reset), and the exact
+ * step/step_back round trip holds BETWEEN prunes. Stepping back across one
+ * prune recovers the epoch's starting state with its inert cells zeroed,
+ * never the discarded bits themselves (docs/model.md has the argument).
+ * moop_core_run() auto-prunes at every epoch boundary (one full alignment
+ * cycle, lcm(len_a, len_b) ticks). Marks and ticks are heuristic metadata,
+ * not part of the reversible state.
  */
 
 typedef struct {
@@ -50,7 +52,8 @@ typedef struct {
 typedef struct {
     MoopLoop a;    /* rotates forward  (+1 per tick) */
     MoopLoop b;    /* rotates backward (-1 per tick) */
-    size_t ticks;  /* ticks since epoch start (init or last prune) */
+    ptrdiff_t ticks; /* position relative to epoch start (init or last
+                      * prune); negative once stepped back past it */
 } MoopCore;
 
 void moop_core_init(MoopCore *core,
@@ -66,6 +69,13 @@ size_t moop_core_epoch(const MoopCore *core);
 /* Zero every causally inert (unmarked) cell, reset marks and ticks.
  * Returns how many set bits were discarded. */
 size_t moop_core_prune(MoopCore *core);
+
+/* Prune iff the epoch boundary has been reached OR passed. Single steps
+ * never prune, so a core may arrive several boundaries late. One prune
+ * pays for them all: marks accumulate over the whole span, and pruning
+ * again on the freshly cleared marks would zero live cells. Returns set
+ * bits discarded. */
+size_t moop_core_settle(MoopCore *core);
 
 /* Step `ticks` times, auto-pruning at each epoch boundary.
  * Returns total set bits discarded by pruning. */

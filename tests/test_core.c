@@ -2,6 +2,7 @@
 #include <string.h>
 #include "actor.h"
 #include "encode.h"
+#include "eval.h"
 #include "gates.h"
 #include "proto.h"
 #include "lexer.h"
@@ -25,10 +26,12 @@ static void test_ccnot_truth_table(void)
     for (int c1 = 0; c1 <= 1; c1++)
         for (int c2 = 0; c2 <= 1; c2++)
             for (int t = 0; t <= 1; t++) {
-                bool target = t;
-                moop_ccnot(c1, c2, &target);
+                bool k1 = c1, k2 = c2, target = t;
+                bool fired = moop_ccnot(&k1, &k2, &target);
                 bool expected = t ^ (c1 && c2);
-                check(target == expected, "ccnot truth table entry");
+                check(fired && target == expected, "ccnot truth table entry");
+                fired = moop_ccnot(&k1, &k2, &target);
+                check(fired && target == t, "ccnot is self-inverse");
             }
 }
 
@@ -93,18 +96,35 @@ static void test_reversible_gates(void)
     moop_not(&x);
     check(x == true, "not is self-inverse");
 
-    moop_cnot(true, &y);
-    check(y == true, "cnot flips target when control set");
-    moop_cnot(false, &y);
-    check(y == true, "cnot leaves target when control clear");
-    moop_cnot(true, &y);
-    check(y == false, "cnot is self-inverse");
+    const bool on = true, off = false;
+    check(moop_cnot(&on, &y) && y == true,
+          "cnot flips target when control set");
+    check(moop_cnot(&off, &y) && y == true,
+          "cnot leaves target when control clear");
+    check(moop_cnot(&on, &y) && y == false, "cnot is self-inverse");
 
     x = true; y = false;
     moop_swap(&x, &y);
     check(x == false && y == true, "swap exchanges");
     moop_swap(&x, &y);
     check(x == true && y == false, "swap is self-inverse");
+}
+
+static void test_gates_refuse_aliases(void)
+{
+    /* x ^= x would erase x: the gate must refuse and leave x alone */
+    for (int v = 0; v <= 1; v++) {
+        bool x = v, on = true;
+        check(!moop_cnot(&x, &x) && x == v,
+              "cnot refuses an aliased target, unchanged");
+        check(!moop_ccnot(&x, &on, &x) && x == v,
+              "ccnot refuses target = first control, unchanged");
+        check(!moop_ccnot(&on, &x, &x) && x == v,
+              "ccnot refuses target = second control, unchanged");
+        bool t = false;
+        check(moop_ccnot(&x, &x, &t) && t == v,
+              "ccnot allows its controls to share a cell");
+    }
 }
 
 static void test_irreversible_logic(void)
@@ -176,6 +196,91 @@ static void test_auto_prune_epoch(void)
     for (int i = 0; i < 5; i++)
         blank = blank && !a[i];
     check(blank, "causally disconnected information is fully pruned");
+}
+
+static void test_epoch_overshoot(void)
+{
+    /* maybe steps without pruning, so a core can pass its boundary */
+    bool a[3] = {1, 0, 1}, b[4] = {0, 0, 0, 1}, ma[3], mb[4];
+    MoopCore core;
+    moop_core_init(&core, a, ma, 3, b, mb, 4);
+    for (int i = 0; i < 11; i++)
+        moop_maybe(&core);
+    moop_core_settle(&core);
+    check(core.ticks == 11, "settle does nothing before the boundary");
+    moop_maybe(&core);
+    moop_maybe(&core); /* 13 draws, 12-tick epoch */
+    moop_core_run(&core, 1);
+    check(core.ticks == 0, "run prunes a core that overshot its boundary");
+    moop_core_run(&core, 1000);
+    check(core.ticks == 1000 % 12, "every later boundary is still handled");
+
+    /* several boundaries late: exactly one prune, live cells survive */
+    bool la[2] = {1, 0}, lb[3] = {1, 0, 0}, mla[2], mlb[3];
+    moop_core_init(&core, la, mla, 2, lb, mlb, 3);
+    for (int i = 0; i < 20; i++) /* epoch is 6 */
+        moop_core_step(&core);
+    bool live = false;
+    for (int i = 0; i < 2; i++)
+        live = live || (la[i] && mla[i]);
+    for (int i = 0; i < 3; i++)
+        live = live || (lb[i] && mlb[i]);
+    moop_core_settle(&core);
+    moop_core_settle(&core);
+    bool survives = la[0] || la[1] || lb[0] || lb[1] || lb[2];
+    check(live && survives && core.ticks == 0,
+          "one prune pays for every crossed boundary");
+}
+
+static void test_back_past_epoch_start(void)
+{
+    bool a[3] = {1, 0, 1}, b[4] = {1, 0, 0, 1}, ma[3], mb[4];
+    bool a0[3], b0[4];
+    memcpy(a0, a, sizeof a);
+    memcpy(b0, b, sizeof b);
+    MoopCore core;
+    moop_core_init(&core, a, ma, 3, b, mb, 4);
+    moop_core_step_back(&core);
+    check(core.ticks == -1, "stepping back from tick 0 does not wrap");
+    check(moop_core_settle(&core) == 0 && core.ticks == -1,
+          "a position before the epoch start is not a crossed boundary");
+    moop_core_step(&core);
+    check(core.ticks == 0 && memcmp(a, a0, sizeof a) == 0 &&
+          memcmp(b, b0, sizeof b) == 0 &&
+          core.a.head == 0 && core.b.head == 0,
+          "back then forward is the identity");
+}
+
+static void test_back_across_prune(void)
+{
+    /* every state of 3x4 loops, every span up to two epochs: stepping
+     * back over a prune gives the start with its inert cells zeroed, and
+     * stepping forward again returns to the pruned state */
+    enum { NA = 3, NB = 4, N = NA + NB };
+    bool canonical = true, forward = true, lossy = false;
+    for (unsigned s = 0; s < 1u << N; s++)
+        for (int span = 1; span <= 24; span++) {
+            bool c[N], m[N], web[N], pruned[N];
+            for (int i = 0; i < N; i++)
+                c[i] = s >> i & 1;
+            MoopCore core;
+            moop_core_init(&core, c, m, NA, c + NA, m + NA, NB);
+            for (int i = 0; i < span; i++)
+                moop_core_step(&core);
+            memcpy(web, m, sizeof web);
+            lossy = moop_core_prune(&core) > 0 || lossy;
+            memcpy(pruned, c, sizeof pruned);
+            for (int i = 0; i < span; i++)
+                moop_core_step_back(&core);
+            for (int i = 0; i < N; i++)
+                canonical = canonical && c[i] == ((s >> i & 1) && web[i]);
+            for (int i = 0; i < span; i++)
+                moop_core_step(&core);
+            forward = forward && memcmp(c, pruned, sizeof c) == 0;
+        }
+    check(lossy, "pruning really discards information");
+    check(canonical, "back across a prune: the start minus its inert cells");
+    check(forward, "forward again returns to the pruned state");
 }
 
 static void test_ram(void)
@@ -444,22 +549,179 @@ static void test_parser(void)
           "adjacent terms need an operator");
 }
 
+/* --- evaluator: statements happen entirely or not at all ------------- */
+
+static bool run_line(const char *line, MoopValue *out)
+{
+    MoopAst ast;
+    char err[128];
+    bool quiet;
+    return moop_parse(line, &ast, err, sizeof err) &&
+           moop_eval(&ast, out, &quiet, err, sizeof err);
+}
+
+static bool run_block(const char *head, const char *const *lines, size_t n)
+{
+    MoopAst h, body;
+    MoopAst *bodies[16];
+    char err[128];
+    if (!moop_parse(head, &h, err, sizeof err))
+        return false;
+    for (size_t i = 0; i < n; i++) {
+        if (!moop_parse(lines[i], &body, err, sizeof err) ||
+            (bodies[i] = moop_ast_clone(&body)) == NULL)
+            return false;
+    }
+    return moop_eval_block(&h, bodies, n, err, sizeof err);
+}
+
+static MoopCore *core_of(const char *name)
+{
+    MoopValue v;
+    return run_line(name, &v) && v.kind == MOOP_VAL_PROTO ? &v.proto->core
+                                                          : NULL;
+}
+
+/* Everything about an interpreter body: cells, marks, heads, position. */
+typedef struct {
+    bool ca[8], ma[8], cb[13], mb[13];
+    size_t ha, hb;
+    ptrdiff_t ticks;
+} Snapshot;
+
+static Snapshot snap(const MoopCore *c)
+{
+    Snapshot s;
+    memcpy(s.ca, c->a.cells, sizeof s.ca);
+    memcpy(s.ma, c->a.marks, sizeof s.ma);
+    memcpy(s.cb, c->b.cells, sizeof s.cb);
+    memcpy(s.mb, c->b.marks, sizeof s.mb);
+    s.ha = c->a.head;
+    s.hb = c->b.head;
+    s.ticks = c->ticks;
+    return s;
+}
+
+static bool same(const MoopCore *c, Snapshot s)
+{
+    return memcmp(s.ca, c->a.cells, sizeof s.ca) == 0 &&
+           memcmp(s.ma, c->a.marks, sizeof s.ma) == 0 &&
+           memcmp(s.cb, c->b.cells, sizeof s.cb) == 0 &&
+           memcmp(s.mb, c->b.marks, sizeof s.mb) == 0 &&
+           s.ha == c->a.head && s.hb == c->b.head && s.ticks == c->ticks;
+}
+
+static void test_eval_rollback(void)
+{
+    MoopValue v;
+    moop_eval_init();
+    check(run_line("rex is a world", &v) && run_line("box is a world", &v),
+          "rollback fixtures are born");
+    MoopCore *rex = core_of("rex"), *box = core_of("box");
+    MoopCore *world = core_of("world");
+    if (rex == NULL || box == NULL || world == NULL) {
+        check(false, "rollback fixtures resolve");
+        return;
+    }
+    Snapshot r = snap(rex), b = snap(box), w = snap(world);
+
+    check(!run_line("rex ask maybe ask bogus", &v) && same(rex, r),
+          "a failed send undoes the draw before it");
+    check(!run_line("5 mirrors rex ask bogus", &v) && same(rex, r),
+          "a failed send undoes a deposit");
+    check(!run_line("rex mirrors box ask bogus", &v) && same(rex, r) &&
+              same(box, b),
+          "a failed send undoes an exchange on both bodies");
+    check(!run_line("5 mirrors rex mirrors box mirrors 9 ask bogus", &v) &&
+              same(rex, r) && same(box, b),
+          "mixed effects are undone in reverse order");
+    check(!run_line("a world ask bogus", &v) && same(world, w),
+          "a failed birth chain returns the generator to before it");
+
+    static const char *const mixed[] = {
+        "rex ask maybe", "5 mirrors rex", "rex ask maybe",
+        "rex mirrors box", "box ask maybe", "a rex", "rex ask bogus",
+    };
+    check(!run_block("thing is", mixed, 7) && same(rex, r) && same(box, b),
+          "a failing block rolls back as one statement");
+    check(!run_line("thing", &v), "a failed block binds no name");
+
+    /* 256 draws cross two 104-tick boundaries before the failure */
+    static const char *const maybes[] = {
+        "ask maybe", "ask maybe", "ask maybe", "ask maybe",
+        "ask maybe", "ask maybe", "ask maybe", "ask maybe",
+        "ask maybe", "ask maybe", "ask maybe", "ask maybe",
+        "ask maybe", "ask maybe", "ask maybe", "ask maybe",
+    };
+    static const char *const rolls[] = {
+        "ask roll", "ask roll", "ask roll", "ask roll",
+        "ask roll", "ask roll", "ask roll", "ask roll",
+        "ask roll", "ask roll", "ask roll", "ask roll",
+        "ask roll", "ask roll", "ask roll", "ask roll",
+    };
+    check(run_block("world ask roll is", maybes, 16) &&
+              run_block("world ask rolls is", rolls, 16),
+          "teaching succeeds");
+    check(!run_line("rex ask rolls ask bogus", &v) && same(rex, r),
+          "rollback is exact even past an epoch boundary");
+
+    check(run_line("rex ask maybe", &v) && rex->ticks == r.ticks + 1,
+          "a statement that succeeds keeps its effects");
+}
+
+static void test_eval_settles_epochs(void)
+{
+    MoopValue v;
+    moop_eval_init();
+    run_line("pup is a world", &v);
+    MoopCore *pup = core_of("pup");
+    if (pup == NULL) {
+        check(false, "epoch fixture resolves");
+        return;
+    }
+
+    /* the same body, pruned by hand after 104 ticks */
+    Snapshot s = snap(pup);
+    MoopCore twin;
+    bool ma[8], mb[13];
+    moop_core_init(&twin, s.ca, ma, 8, s.cb, mb, 13);
+    for (int i = 0; i < 103; i++) {
+        run_line("pup ask maybe", &v);
+        moop_core_step(&twin);
+    }
+    check(pup->ticks == 103, "no prune before the boundary");
+    run_line("pup ask maybe", &v);
+    moop_core_step(&twin);
+    moop_core_prune(&twin);
+    check(pup->ticks == 0 && same(pup, snap(&twin)),
+          "the interpreter prunes a body at its epoch boundary");
+
+    check(run_line("pup ask rolls", &v) && pup->ticks == 0,
+          "a statement that overshoots settles once, when it succeeds");
+}
+
 int main(void)
 {
     test_lexer();
     test_parser();
     test_ccnot_truth_table();
     test_reversible_gates();
+    test_gates_refuse_aliases();
     test_counter_rotation();
     test_gate_computes();
     test_reversibility();
     test_causal_pruning();
     test_auto_prune_epoch();
+    test_epoch_overshoot();
+    test_back_past_epoch_start();
+    test_back_across_prune();
     test_irreversible_logic();
     test_maybe();
     test_ram();
     test_encoding();
     test_actor();
     test_proto_generation();
+    test_eval_rollback();
+    test_eval_settles_epochs();
     return failures;
 }

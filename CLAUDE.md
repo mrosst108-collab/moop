@@ -26,7 +26,7 @@ The central primitive is a **CCNOT (Toffoli) gate connected to two counter-rotat
 
 Any change to the core (wiring, gate placement, tape encoding) must preserve both properties and keep those tests passing.
 
-**Causal pruning is the one sanctioned exception.** Cells are marked into the causal web when they participate in an actual firing; `moop_core_prune()` zeroes unmarked (causally inert) cells — whose values are provably independent of the rest of the state — and `moop_core_run()` auto-prunes at each epoch boundary (`lcm(len_a, len_b)` ticks). Pruning is explicit, irreversible, and resets the causal epoch: the round-trip guarantee holds *between* prunes, never across them. Marks/ticks are heuristic metadata, not reversible state. Don't add any other information-losing path to the core.
+**Causal pruning is the one sanctioned exception.** Cells are marked into the causal web when they participate in an actual firing; `moop_core_prune()` zeroes unmarked (causally inert) cells — whose values are provably independent of the rest of the state — and `moop_core_run()` auto-prunes at each epoch boundary (`lcm(len_a, len_b)` ticks); `moop_core_settle()` prunes a core that has reached or overshot its boundary, and the evaluator calls it when a statement succeeds. Pruning is explicit, irreversible, and resets the causal epoch: the exact round trip holds *between* prunes; stepping back across one recovers the epoch's start with its inert cells zeroed. Marks/ticks are heuristic metadata, not reversible state. Don't add any other information-losing path to the core.
 
 The gate wiring is an initial design and expected to iterate — keep wiring decisions confined to `src/tapeloop.c` and update `docs/model.md` when they change.
 
@@ -47,7 +47,9 @@ The object ladder (`src/proto.{h,c}`): the system-facing actor generates the sys
 
 Preserve both rules when extending the object model: generation may cross the boundary (in that one shape); delegation never does.
 
-When adding operators, put them in the layer that matches their information behavior: if it loses information it cannot be a gate; if it's self-inverse it belongs in `gates.{h,c}` and must be covered by a self-inverse test in `tests/test_core.c`.
+**Statements are atomic.** The evaluator journals every effect on a body before performing it and runs the inverses backward on failure (`src/eval.c`); prunes wait for success. Any new way for the evaluator to touch a body must be journaled.
+
+When adding operators, put them in the layer that matches their information behavior: if it loses information it cannot be a gate; if it's self-inverse it belongs in `gates.{h,c}` and must be covered by a self-inverse test in `tests/test_core.c`. Controlled gates take controls by address and must refuse a target that aliases a control, before writing.
 
 ## Commands
 

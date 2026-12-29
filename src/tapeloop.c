@@ -43,8 +43,13 @@ static void fire(MoopCore *core)
         core->a.marks[ta] = true;
         core->b.marks[tb] = true;
     }
-    moop_ccnot(c1, c2, &core->a.cells[ta]);
-    moop_ccnot(c1, c2, &core->b.cells[tb]);
+    const bool *ca = &core->a.cells[core->a.head];
+    const bool *cb = &core->b.cells[core->b.head];
+    bool fired_a = moop_ccnot(ca, cb, &core->a.cells[ta]);
+    bool fired_b = moop_ccnot(ca, cb, &core->b.cells[tb]);
+    assert(fired_a && fired_b); /* init's length check rules out aliases */
+    (void)fired_a;
+    (void)fired_b;
 }
 
 void moop_core_step(MoopCore *core)
@@ -60,7 +65,7 @@ void moop_core_step_back(MoopCore *core)
     core->a.head = (core->a.head + core->a.len - 1) % core->a.len;
     core->b.head = (core->b.head + 1) % core->b.len;
     fire(core);
-    core->ticks--; /* meaningful within the current epoch only */
+    core->ticks--;
 }
 
 static size_t gcd(size_t x, size_t y)
@@ -98,14 +103,19 @@ size_t moop_core_prune(MoopCore *core)
     return discarded;
 }
 
+size_t moop_core_settle(MoopCore *core)
+{
+    if (core->ticks < (ptrdiff_t)moop_core_epoch(core))
+        return 0;
+    return moop_core_prune(core);
+}
+
 size_t moop_core_run(MoopCore *core, size_t ticks)
 {
-    size_t epoch = moop_core_epoch(core);
     size_t discarded = 0;
     while (ticks-- > 0) {
         moop_core_step(core);
-        if (core->ticks == epoch)
-            discarded += moop_core_prune(core);
+        discarded += moop_core_settle(core);
     }
     return discarded;
 }
