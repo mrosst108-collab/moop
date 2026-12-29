@@ -55,7 +55,8 @@ size_t moop_eval_bodies(void);
  *
  * Evaluate one parsed line. On success returns true; *quiet is set for
  * definitions (which print nothing). On failure returns false with a
- * message (no "error: " prefix) in err. */
+ * message (no "error: " prefix) in err; every body is then as it was
+ * before the line, and *out means nothing. */
 bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
                char *err, size_t errlen);
 
@@ -63,7 +64,8 @@ bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
  * inline body (root IS node with right == -1); `bodies` are the block's
  * lines, one parsed chain each. Takes ownership of `bodies` in every
  * outcome. Teaching designators store the sequence; name designators
- * evaluate it now and bind the last value. Definitions are quiet.
+ * evaluate it now and bind the last value. Definitions are quiet. The
+ * block is one statement, undone whole if any line of it fails.
  * On failure *at is the index of the body line that failed, or nbodies
  * when the failure is the head's (at may be NULL). */
 bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,

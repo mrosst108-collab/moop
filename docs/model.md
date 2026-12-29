@@ -140,6 +140,9 @@ during a session (see "What the core is, and what a program reaches").
 - **Epoch.** One full alignment cycle, `lcm(len_a, len_b)` ticks — every
   cell of A has met every cell of B exactly once. `moop_core_run()`
   auto-prunes at each epoch boundary; `moop_core_prune()` prunes on demand.
+  Single steps never prune, so a core can reach `moop_core_run()` already
+  past its boundary; it is pruned once, however many boundaries it passed,
+  because marks accumulate over the whole span.
 - **Pruning is the sanctioned forgetting.** The reversible layer never
   loses information *except* here, explicitly — prunes are the system
   layer's analogue of Bennett-style uncomputation checkpoints. The
@@ -148,6 +151,13 @@ during a session (see "What the core is, and what a program reaches").
   into a pruned past fails loudly instead of inverting wrongly. A prune
   resets marks and starts a fresh epoch, so causal status must be
   re-earned each epoch.
+- **What a prune merges.** Start an epoch at state `s`, take `k` ticks and
+  prune. The result is exactly the state reached from `s` with its inert
+  cells zeroed, so a prune merges the starts that differ only there. *Why:*
+  an unmarked cell was never flipped, and whenever it held 1 as a control
+  its partner held 0, so zeroing it from the start changes no firing. This
+  is about one epoch and ticks alone; it recovers no discarded bit, and
+  it is not a way back across a prune, which stays refused.
 
 Honest caveats of this initial design: an inert cell pruned today might
 have fired in a *future* epoch (its alignments repeat, but A's contents
@@ -174,6 +184,24 @@ a body again, so no answer changes.
   descendant. A teaching keeps nothing alive: its chains refer to things
   by name.
 
+## Undoing a failed statement
+
+A statement that fails leaves every body as it found it. The evaluator
+notes each effect on a body (a birth, draws, a deposit, an exchange)
+before performing it, and on failure runs the inverses backward, last
+first. Nothing is staged and no tape is copied: reversibility already pays
+for the undo. A block is one statement.
+
+- **Marks are saved, not inverted.** Marking is monotone, so stepping back
+  cannot unmark; the marks from before each effect are put back.
+- **A birth is undone twice over.** Its parent steps back 21 ticks, and
+  the child is freed.
+- **It never crosses a prune.** Only the statement's own ticks are taken
+  back, and a session prunes nothing.
+- **It covers bodies, and only bodies need it.** Names and teachings
+  change ordinary memory, once, as a statement's last act. Hosted C
+  handlers are not noted; the interpreter hosts none.
+
 ## Two memories, two logics
 
 moop segregates the machine into layers that must not blur:
@@ -190,6 +218,11 @@ Segregation rules:
   touch RAM.
 - Irreversible operators act only on user-facing values; they must never
   write system memory.
+- What places an operator is whether its input can be recovered, not
+  whether it has side effects: AND is pure and still loses information.
+- A controlled gate whose target is one of its controls would erase that
+  cell (`x ^= x`), so CNOT and CCNOT take controls by address and refuse
+  the alias before writing.
 - **Bridging is sanctioned only in one shape**: reversible effect inside,
   irreversible observation outside. MAYBE is the primitive bridge:
   `moop_maybe(core)` advances the reversible core one tick and observes the
@@ -290,9 +323,10 @@ layer's code. It is not a moop program. What a user teaches is a chain
 kept in user memory (homoiconicity is layered: `docs/syntax.md`). It is
 replaced when the message is taught again, and nothing runs it backward.
 
-**What a session uses.** The interpreter calls two of the core's six
-functions: `moop_core_init`, when a body is made, and `moop_core_step`,
-only through `moop_maybe`. Four things in the language touch a body:
+**What a session uses.** The interpreter calls three of the core's six
+functions: `moop_core_init`, when a body is made; `moop_core_step`, only
+through `moop_maybe`; and `moop_core_step_back`, only to undo a statement
+that failed. Four things in the language touch a body:
 
 | In the language | What it does to a body | Ticks |
 |---|---|---|
@@ -306,10 +340,10 @@ advance the core: they read, flip or exchange the eight cells of loop A
 where they lie.
 
 **What a session does not use.** The interpreter calls none of
-`moop_core_step_back`, `moop_core_prune`, `moop_core_run` and
-`moop_core_epoch`; `tests/test_core.c` exercises them. So in 0.11.0:
+`moop_core_prune`, `moop_core_run` and `moop_core_epoch`; `tests/test_core.c` exercises them. So in 0.11.0:
 
-- **No moop program can run a body backward.** The round trip, the
+- **No moop program can run a body backward.** The interpreter does, when
+  a statement fails, but no message asks for it. The round trip, the
   birth undone in the trace and "undo the reversible steps and the
   actor's whole state returns" are facts about the C functions, shown by
   the C tests.

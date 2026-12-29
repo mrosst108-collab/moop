@@ -75,7 +75,9 @@ size_t moop_core_epoch(const MoopCore *core);
  * Returns how many set bits were discarded. */
 size_t moop_core_prune(MoopCore *core);
 
-/* Step `ticks` times, auto-pruning at each epoch boundary.
+/* Step `ticks` times, auto-pruning at each epoch boundary; a core that
+ * single steps already carried past its boundary is pruned, once, after
+ * the first step.
  * Returns total set bits discarded by pruning. */
 size_t moop_core_run(MoopCore *core, size_t ticks);
 
