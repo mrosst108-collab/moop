@@ -140,6 +140,9 @@ during a session (see "What the core is, and what a program reaches").
 - **Epoch.** One full alignment cycle, `lcm(len_a, len_b)` ticks — every
   cell of A has met every cell of B exactly once. `moop_core_run()`
   auto-prunes at each epoch boundary; `moop_core_prune()` prunes on demand.
+  Single steps never prune, so a core can reach `moop_core_run()` already
+  past its boundary; it is pruned once, however many boundaries it passed,
+  because marks accumulate over the whole span.
 - **Pruning is the sanctioned forgetting.** The reversible layer never
   loses information *except* here, explicitly — prunes are the system
   layer's analogue of Bennett-style uncomputation checkpoints. The
@@ -148,6 +151,13 @@ during a session (see "What the core is, and what a program reaches").
   into a pruned past fails loudly instead of inverting wrongly. A prune
   resets marks and starts a fresh epoch, so causal status must be
   re-earned each epoch.
+- **What a prune merges.** Start an epoch at state `s`, take `k` ticks and
+  prune. The result is exactly the state reached from `s` with its inert
+  cells zeroed, so a prune merges the starts that differ only there. *Why:*
+  an unmarked cell was never flipped, and whenever it held 1 as a control
+  its partner held 0, so zeroing it from the start changes no firing. This
+  is about one epoch and ticks alone; it recovers no discarded bit, and
+  it is not a way back across a prune, which stays refused.
 
 Honest caveats of this initial design: an inert cell pruned today might
 have fired in a *future* epoch (its alignments repeat, but A's contents

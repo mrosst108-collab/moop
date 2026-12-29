@@ -247,6 +247,65 @@ static void test_auto_prune_epoch(void)
     check(blank, "causally disconnected information is fully pruned");
 }
 
+static void test_epoch_overshoot(void)
+{
+    /* maybe steps without pruning, so a core can pass its boundary */
+    bool a[3] = {1, 0, 1}, b[4] = {0, 0, 0, 1}, ma[3], mb[4];
+    MoopCore core;
+    moop_core_init(&core, a, ma, 3, b, mb, 4);
+    for (int i = 0; i < 13; i++) /* the epoch is 12 */
+        moop_maybe(&core);
+    check(core.ticks == 13, "single steps never prune");
+    moop_core_run(&core, 1);
+    check(core.ticks == 0, "run prunes a core that overshot its boundary");
+    moop_core_run(&core, 1000);
+    check(core.ticks == 1000 % 12, "and still handles every later boundary");
+
+    /* several boundaries late: one prune, equal to one made by hand */
+    bool la[2] = {1, 0}, lb[3] = {1, 0, 0}, mla[2], mlb[3];
+    bool ha[2] = {1, 0}, hb[3] = {1, 0, 0}, mha[2], mhb[3];
+    MoopCore late, hand;
+    moop_core_init(&late, la, mla, 2, lb, mlb, 3);
+    moop_core_init(&hand, ha, mha, 2, hb, mhb, 3);
+    for (int i = 0; i < 20; i++) /* the epoch is 6 */
+        moop_core_step(&late);
+    moop_core_run(&late, 1);
+    for (int i = 0; i < 21; i++)
+        moop_core_step(&hand);
+    moop_core_prune(&hand);
+    check(late.ticks == 0 && memcmp(la, ha, sizeof la) == 0 &&
+          memcmp(lb, hb, sizeof lb) == 0 &&
+          (la[0] || la[1] || lb[0] || lb[1] || lb[2]),
+          "one prune pays for every boundary crossed; live cells survive");
+}
+
+static void test_prune_is_a_quotient(void)
+{
+    /* every state of 3x4 loops, spans up to two epochs: the pruned state
+     * is the one the start would reach with its inert cells zeroed */
+    enum { NA = 3, NB = 4, N = NA + NB };
+    bool same = true, lossy = false;
+    for (unsigned s = 0; s < 1u << N; s++)
+        for (int span = 1; span <= 24; span++) {
+            bool c[N], m[N], z[N], mz[N];
+            for (int i = 0; i < N; i++)
+                c[i] = s >> i & 1;
+            MoopCore core, zeroed;
+            moop_core_init(&core, c, m, NA, c + NA, m + NA, NB);
+            for (int i = 0; i < span; i++)
+                moop_core_step(&core);
+            for (int i = 0; i < N; i++)
+                z[i] = (s >> i & 1) && m[i];
+            lossy = moop_core_prune(&core) > 0 || lossy;
+            moop_core_init(&zeroed, z, mz, NA, z + NA, mz + NA, NB);
+            for (int i = 0; i < span; i++)
+                moop_core_step(&zeroed);
+            same = same && memcmp(c, z, sizeof c) == 0;
+        }
+    check(lossy, "pruning really discards information");
+    check(same, "a prune merges the start with its inert cells zeroed");
+}
+
 static void test_ram(void)
 {
     uint8_t bytes[16] = {0};
@@ -744,6 +803,8 @@ int main(void)
     test_admissibility();
     test_causal_pruning();
     test_auto_prune_epoch();
+    test_epoch_overshoot();
+    test_prune_is_a_quotient();
     test_irreversible_logic();
     test_maybe();
     test_ram();

@@ -117,7 +117,10 @@ size_t moop_core_run(MoopCore *core, size_t ticks)
     size_t discarded = 0;
     while (ticks-- > 0) {
         moop_core_step(core);
-        if (core->ticks == epoch)
+        /* single steps never prune, so a core may arrive already past its
+         * boundary. One prune pays for every boundary crossed: marks have
+         * accumulated over the whole span. */
+        if (core->ticks >= epoch)
             discarded += moop_core_prune(core);
     }
     return discarded;
