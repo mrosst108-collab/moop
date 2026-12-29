@@ -29,7 +29,8 @@ the machine's single, explicit act of forgetting.
 **These are properties of the core, shown by its C tests.** A moop
 program reaches the core through four things only: births, `maybe`,
 `value` and `mirrors`. In 0.11.0 it cannot run a body backward, and no
-body is pruned during a session. The core is also one fixed circuit
+body is pruned during a session; the interpreter steps bodies back only to
+undo a statement that failed. The core is also one fixed circuit
 applied again and again: CCNOT is a universal gate, but it has not been
 shown that this machine can be programmed.
 [docs/model.md](docs/model.md) says what the core is and what a program

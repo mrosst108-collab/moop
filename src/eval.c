@@ -148,14 +148,112 @@ typedef struct Body {
     MoopProtoMessage table[TABLE_CAP];
 } Body;
 
-static Body *born;
+static Body *born;              /* newest first */
 static size_t born_n;
+
+/* --- the statement journal -------------------------------------------
+ * A statement that fails leaves every body as it found it. Each effect a
+ * program can have on a body is reversible, so nothing is staged and no
+ * tape is copied: the journal lists the effects, and failure runs them
+ * backward, last first. Only marks are saved, because marking is monotone
+ * and has no inverse. Ticks go back only over the statement's own, so
+ * never past an epoch start.
+ *
+ * Names and teachings need no entry: a statement makes at most one, as
+ * its last act. A new way to touch a body needs one before it can be
+ * undone; C-hosted handlers have none (the interpreter hosts none). */
+
+typedef enum {
+    EFFECT_BIRTH,       /* core drew a child, the newest in `born` */
+    EFFECT_DRAW,        /* core ticked `amount` times */
+    EFFECT_DEPOSIT,     /* `amount` went onto core */
+    EFFECT_EXCHANGE,    /* core and other swapped loops A */
+} EffectKind;
+
+typedef struct {
+    MoopCore *core, *other;
+    unsigned long amount;
+    EffectKind kind;
+    bool marks_a[LEN_A], marks_b[LEN_B];    /* core's, from before */
+} Effect;
+
+static Effect *journal;
+static size_t journal_n, journal_cap;
+
+/* Called BEFORE the effect: if there is no memory to record it, it must
+ * not happen. */
+static bool journal_add(EffectKind kind, MoopCore *core, MoopCore *other,
+                        unsigned long amount)
+{
+    if (kind == EFFECT_DRAW && journal_n > 0) {
+        Effect *last = &journal[journal_n - 1];
+        if (last->kind == EFFECT_DRAW && last->core == core) {
+            last->amount += amount;
+            return true;
+        }
+    }
+    if (journal_n == journal_cap) {
+        size_t cap = journal_cap ? journal_cap * 2 : 16;
+        Effect *grown = realloc(journal, cap * sizeof *grown);
+        if (grown == NULL)
+            return false;
+        journal = grown;
+        journal_cap = cap;
+    }
+    Effect *e = &journal[journal_n++];
+    *e = (Effect){ .core = core, .other = other, .amount = amount,
+                   .kind = kind };
+    memcpy(e->marks_a, core->a.marks, sizeof e->marks_a);
+    memcpy(e->marks_b, core->b.marks, sizeof e->marks_b);
+    return true;
+}
+
+static void step_back(MoopCore *core, unsigned long ticks)
+{
+    while (ticks-- > 0)
+        moop_core_step_back(core);
+}
+
+/* The statement is over: keep what it did, or undo it. */
+static bool finish(bool ok)
+{
+    while (!ok && journal_n > 0) {
+        const Effect *e = &journal[--journal_n];
+        switch (e->kind) {
+        case EFFECT_BIRTH: {
+            /* everything later is undone, so nothing refers to it now */
+            Body *child = born;
+            born = child->next;
+            born_n--;
+            free(child);
+            step_back(e->core, LEN_A + LEN_B);
+            break;
+        }
+        case EFFECT_DRAW:
+            step_back(e->core, e->amount);
+            break;
+        case EFFECT_DEPOSIT:
+            moop_encode_xor(e->core, e->amount);
+            break;
+        case EFFECT_EXCHANGE:
+            moop_exchange(e->core, e->other); /* marks travel back too */
+            break;
+        }
+        memcpy(e->core->a.marks, e->marks_a, sizeof e->marks_a);
+        memcpy(e->core->b.marks, e->marks_b, sizeof e->marks_b);
+    }
+    journal_n = 0;
+    return ok;
+}
 
 static MoopProto *birth_proto(MoopProto *generator)
 {
     Body *child = malloc(sizeof *child);
-    if (child == NULL)
+    if (child == NULL ||
+        !journal_add(EFFECT_BIRTH, &generator->core, NULL, 0)) {
+        free(child);
         return NULL;
+    }
     moop_proto_generate(generator, &child->proto,
                         child->a, child->marks_a, LEN_A,
                         child->b, child->marks_b, LEN_B,
@@ -335,6 +433,10 @@ static bool eval_send(const MoopAst *ast, const MoopNode *node,
 
     /* dispatch: innate, then taught (delegating), then C-hosted */
     if (msg->len == 5 && memcmp(msg->start, "maybe", 5) == 0) {
+        if (!journal_add(EFFECT_DRAW, &recv.proto->core, NULL, 1)) {
+            snprintf(err, errlen, "out of memory");
+            return false;
+        }
         *out = (MoopValue){ .kind = MOOP_VAL_BOOL,
                             .truth = moop_maybe(&recv.proto->core) };
         return true;
@@ -389,8 +491,8 @@ static const struct {
 
 /* A message that takes something: `box add 5`. The receiver is
  * evaluated, then the argument, then the message is dispatched. Eager:
- * whatever evaluating the argument did (a birth steps its generator's
- * tapes) stands, even if dispatch then refuses the message. */
+ * the argument is evaluated whatever the message turns out to need. If
+ * dispatch then refuses, the statement fails and is undone whole. */
 static bool eval_tell(const MoopAst *ast, const MoopNode *node,
                       MoopValue *out, char *err, size_t errlen)
 {
@@ -631,6 +733,11 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
             !eval_node(ast, node->right, &r, err, errlen))
             return false;
         if (l.kind == MOOP_VAL_PROTO && r.kind == MOOP_VAL_PROTO) {
+            if (!journal_add(EFFECT_EXCHANGE, &l.proto->core,
+                             &r.proto->core, 0)) {
+                snprintf(err, errlen, "out of memory");
+                return false;
+            }
             moop_exchange(&l.proto->core, &r.proto->core);
             *out = l; /* the left body, so pipelines continue */
             return true;
@@ -653,6 +760,11 @@ static bool eval_node(const MoopAst *ast, int idx, MoopValue *out,
                 snprintf(err, errlen,
                          "an %zu-cell loop carries at most %lu",
                          body->proto->core.a.len, max);
+                return false;
+            }
+            if (!journal_add(EFFECT_DEPOSIT, &body->proto->core, NULL,
+                             (unsigned long)num->number.p)) {
+                snprintf(err, errlen, "out of memory");
                 return false;
             }
             moop_encode_xor(&body->proto->core,
@@ -694,13 +806,12 @@ bool moop_eval(const MoopAst *ast, MoopValue *out, bool *quiet,
 {
     reclaim();
     *quiet = ast->nodes[ast->root].kind == MOOP_NODE_IS;
-    return eval_node(ast, ast->root, out, err, errlen);
+    return finish(eval_node(ast, ast->root, out, err, errlen));
 }
 
-bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
-                     size_t *at, char *err, size_t errlen)
+static bool eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
+                       size_t *at, char *err, size_t errlen)
 {
-    reclaim();
     const MoopNode *root = &head->nodes[head->root];
     const MoopNode *lhs = &head->nodes[root->left];
     if (at != NULL)
@@ -739,4 +850,11 @@ bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
         return false;
     }
     return true;
+}
+
+bool moop_eval_block(const MoopAst *head, MoopAst **bodies, size_t nbodies,
+                     size_t *at, char *err, size_t errlen)
+{
+    reclaim();
+    return finish(eval_block(head, bodies, nbodies, at, err, errlen));
 }

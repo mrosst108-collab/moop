@@ -121,15 +121,20 @@ check "so does its descendant, which inherits the child's teaching" "error: spea
 check "a child that re-teaches with a parameter refuses ask; no fallback to the parent's" "error: sound takes something: write it after sound, without ask" "$(printf "${L}cat ask sound\nquit\n" | "$BIN" 2>&1 >/dev/null)"
 check "the parent's teaching is unchanged when the parent is addressed" "error: speak takes something: write it after speak, without ask" "$(printf "${L}animal ask speak\nquit\n" | "$BIN" 2>&1 >/dev/null)"
 
-# eager: the argument is evaluated before dispatch, and what it did stands
-# even when dispatch refuses (f and a w births from w, then and refuses)
+# a statement that fails is undone whole: f and a w births from w, then
+# and refuses, and w is where it was. A birth stands if the send succeeds.
 E='coin is a world\nw is a world\nf is w inherits coin\n'
 refused=$(printf "${E}f and a w\nw ask value\nquit\n" | "$BIN" 2>/dev/null | sed -e '1,2d' -e 's/moop> //g' -e '/^$/d' | tail -1)
 born=$(printf "${E}a w\nw ask value\nquit\n" | "$BIN" 2>/dev/null | sed -e '1,2d' -e 's/moop> //g' -e '/^$/d' | tail -1)
 before=$(printf "${E}w ask value\nquit\n" | "$BIN" 2>/dev/null | sed -e '1,2d' -e 's/moop> //g' -e '/^$/d' | tail -1)
-check "a refused logic message still births its argument, as a plain birth does" "$born" "$refused"
-check "and the birth is seen: the generator is not where it was" "yes" "$([ "$refused" != "$before" ] && echo yes)"
+taken=$(printf "${E}coin take n is 1\ncoin take a w\nw ask value\nquit\n" | "$BIN" 2>/dev/null | sed -e '1,2d' -e 's/moop> //g' -e '/^$/d' | tail -1)
+check "a refused message undoes its argument's birth" "$before" "$refused"
+check "a message that is taken keeps it, as a plain birth does" "$born" "$taken"
+check "and that birth is seen: the generator is not where it was" "yes" "$([ "$taken" != "$before" ] && echo yes)"
 check "the refusal is reported" "error: and relates two truths" "$(printf "${E}f and a w\nquit\n" | "$BIN" 2>&1 >/dev/null)"
+clean=$(printf 'c is a world\nc ask maybe\nc ask maybe\nc ask maybe\nc ask maybe\nc ask value\nquit\n' | "$BIN" 2>/dev/null | grep -oE 'true|false|[0-9]+$')
+failed=$(printf 'c is a world\nc ask maybe ask bogus\nc ask maybe\nc ask maybe\nc ask maybe\nc ask maybe\nc ask value\nquit\n' | "$BIN" 2>/dev/null | grep -oE 'true|false|[0-9]+$')
+check "a failed statement does not shift later draws" "$clean" "$failed"
 # order: the receiver is evaluated first, then the argument
 O='w is a world\nw pair other is other\n'
 one=$(printf "${O}r is a w pair a w\nr ask value\nquit\n" | "$BIN" 2>/dev/null | sed -e '1,2d' -e 's/moop> //g' -e '/^$/d')

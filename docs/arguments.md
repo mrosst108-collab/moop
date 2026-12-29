@@ -273,6 +273,11 @@ Refused, as run:
 A parameter `n` left a name `n` bound outside as it was. A2, C and D
 were not built.
 
+**When a send is refused.** The argument is still evaluated before
+dispatch, whatever the message needs. A refusal fails the statement, and a
+failed statement is undone whole (`model.md`, "Undoing a failed
+statement"), so nothing the argument did remains.
+
 ## Implementation (0.8.0)
 
 Authorized 2026-11-18, after the ruling, as its own change. The
@@ -347,7 +352,7 @@ the parent keeps its own.
 | C unit tests (`build/test_core`) | 95 of 95 pass (83 before): 12 new parser checks |
 | Programs run as files | `tests/programs/arguments.moop` and `logic.moop` print their `.out` byte for byte; neither depends on the wiring |
 | Multiple arguments against pipelines | `box add 5 6` and `box add 5 x` refused; `box add 5 x 7` gives 7, and deposits 5 exactly as `box add 5` alone does |
-| Eager evaluation | With `f` false, `f and a w` reports *and relates two truths*, and `w` is where a plain `a w` leaves it (52 to 44 on wiring 1); without a birth it stays at 52 |
+| Eager evaluation (as built in 0.8.0, before failed statements were undone) | With `f` false, `f and a w` reports *and relates two truths*, and `w` is where a plain `a w` leaves it (52 to 44 on wiring 1); without a birth it stays at 52 |
 | Receiver before argument | In `a w pair a w`, the answer (the argument) is the second of two births (241), not the first (246) |
 | Sensitivity of those checks | On a copy with the receiver and argument evaluated in the other order, the order check fails. On a copy where `and` short-circuits on false, the three eager checks fail. Both copies were thrown away |
 | Sanitizers | Both test layers pass under AddressSanitizer and UBSan |

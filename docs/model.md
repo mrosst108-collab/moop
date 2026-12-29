@@ -184,6 +184,24 @@ a body again, so no answer changes.
   descendant. A teaching keeps nothing alive: its chains refer to things
   by name.
 
+## Undoing a failed statement
+
+A statement that fails leaves every body as it found it. The evaluator
+notes each effect on a body (a birth, draws, a deposit, an exchange)
+before performing it, and on failure runs the inverses backward, last
+first. Nothing is staged and no tape is copied: reversibility already pays
+for the undo. A block is one statement.
+
+- **Marks are saved, not inverted.** Marking is monotone, so stepping back
+  cannot unmark; the marks from before each effect are put back.
+- **A birth is undone twice over.** Its parent steps back 21 ticks, and
+  the child is freed.
+- **It never crosses a prune.** Only the statement's own ticks are taken
+  back, and a session prunes nothing.
+- **It covers bodies, and only bodies need it.** Names and teachings
+  change ordinary memory, once, as a statement's last act. Hosted C
+  handlers are not noted; the interpreter hosts none.
+
 ## Two memories, two logics
 
 moop segregates the machine into layers that must not blur:
@@ -305,9 +323,10 @@ layer's code. It is not a moop program. What a user teaches is a chain
 kept in user memory (homoiconicity is layered: `docs/syntax.md`). It is
 replaced when the message is taught again, and nothing runs it backward.
 
-**What a session uses.** The interpreter calls two of the core's six
-functions: `moop_core_init`, when a body is made, and `moop_core_step`,
-only through `moop_maybe`. Four things in the language touch a body:
+**What a session uses.** The interpreter calls three of the core's six
+functions: `moop_core_init`, when a body is made; `moop_core_step`, only
+through `moop_maybe`; and `moop_core_step_back`, only to undo a statement
+that failed. Four things in the language touch a body:
 
 | In the language | What it does to a body | Ticks |
 |---|---|---|
@@ -321,10 +340,10 @@ advance the core: they read, flip or exchange the eight cells of loop A
 where they lie.
 
 **What a session does not use.** The interpreter calls none of
-`moop_core_step_back`, `moop_core_prune`, `moop_core_run` and
-`moop_core_epoch`; `tests/test_core.c` exercises them. So in 0.11.0:
+`moop_core_prune`, `moop_core_run` and `moop_core_epoch`; `tests/test_core.c` exercises them. So in 0.11.0:
 
-- **No moop program can run a body backward.** The round trip, the
+- **No moop program can run a body backward.** The interpreter does, when
+  a statement fails, but no message asks for it. The round trip, the
   birth undone in the trace and "undo the reversible steps and the
   actor's whole state returns" are facts about the C functions, shown by
   the C tests.

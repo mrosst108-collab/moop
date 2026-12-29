@@ -47,7 +47,9 @@ make test                  # the test suites
 **A file is a REPL session without the banner and the prompts.** Every
 statement that is not a definition prints its value. A file stops at
 its first error, reports it as `FILE:LINE: error: …`, and exits with
-status 1. The REPL reports an error and carries on. `quit` is the REPL's
+status 1. The REPL reports an error and carries on, with every body as
+it was before the statement that failed: a statement, or a block, happens
+whole or not at all. `quit` is the REPL's
 command, not a word of the language.
 
 ## Lines, blocks and comments
@@ -225,8 +227,7 @@ an inherited message takes, and is then not interchangeable with its
 parent.
 
 **The argument is evaluated before the message is sent:** the receiver
-first, then the argument, then the dispatch. Whatever evaluating them
-did stands, even if the message is then refused.
+first, then the argument, then the dispatch.
 
 **Parameters.** A parameter belongs to its own body, and shadows an
 outer name of the same spelling there.
@@ -306,7 +307,8 @@ that fires into both.
   machine, shown by its C tests. A program reaches the machine through
   births, `ask maybe`, `ask value` and `mirrors`, and through nothing
   else. In 0.11.0 a program cannot run a body backward, and no body is
-  pruned while a program runs (`model.md`).
+  pruned while a program runs (`model.md`). The interpreter itself steps
+  bodies back to undo a statement that failed.
 - **Two memories, two logics.**
   - Gates act on the tapes; ordinary logic acts on values in memory.
   - Reversibility belongs to the tapes. Naming and teaching change
@@ -355,7 +357,7 @@ a reason.
 | Certified inverses: `world celsius mirrors fahrenheit` | Ratified (F11 to F14, U2); not yet built |
 | Text values | Deferred, and so is its syntax |
 | Reflection: reading a taught body back as a value | Deferred |
-| Running a body backward, and pruning a body | The machine can do both; no message reaches either |
+| Running a body backward, and pruning a body | The machine can do both; no message reaches either. The interpreter runs bodies backward only to undo a statement that failed |
 | Choosing what runs next from a truth value | Not in the language. A truth value can be printed, named, compared and combined, and nothing more. A design is drafted for ruling (`choice.md`); nothing is adopted |
 | Definitions nested inside a block | Refused (*definitions cannot nest (yet)*) |
 | A comment on the same line as code | Not part of the language |

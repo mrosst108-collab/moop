@@ -611,6 +611,141 @@ static void test_reclaiming(void)
     check(!haunted, "a new body never answers for a freed one");
 }
 
+/* --- a statement that fails leaves every body as it found it --------- */
+
+/* *at is the body line that failed, or n. Every line must parse: a block
+ * that never ran would look like one that was undone. */
+static bool say_block(const char *head, const char *const *lines, size_t n,
+                      size_t *at)
+{
+    MoopAst h, line;
+    MoopAst *bodies[16];
+    char err[MOOP_ERR_MAX];
+    bool parsed = moop_parse(head, &h, err, sizeof err);
+    for (size_t i = 0; parsed && i < n; i++)
+        parsed = moop_parse(lines[i], &line, err, sizeof err) &&
+                 (bodies[i] = moop_ast_clone(&line)) != NULL;
+    check(parsed, "the block's lines parse");
+    return parsed && moop_eval_block(&h, bodies, n, at, err, sizeof err);
+}
+
+/* Everything about an interpreter body: cells, marks, heads, ticks. */
+typedef struct {
+    bool ca[8], ma[8], cb[13], mb[13];
+    size_t ha, hb, ticks;
+} Snapshot;
+
+static Snapshot snap(const MoopCore *c)
+{
+    Snapshot s = { .ha = c->a.head, .hb = c->b.head, .ticks = c->ticks };
+    memcpy(s.ca, c->a.cells, sizeof s.ca);
+    memcpy(s.ma, c->a.marks, sizeof s.ma);
+    memcpy(s.cb, c->b.cells, sizeof s.cb);
+    memcpy(s.mb, c->b.marks, sizeof s.mb);
+    return s;
+}
+
+static bool unmoved(const MoopCore *c, Snapshot s)
+{
+    return memcmp(s.ca, c->a.cells, sizeof s.ca) == 0 &&
+           memcmp(s.ma, c->a.marks, sizeof s.ma) == 0 &&
+           memcmp(s.cb, c->b.cells, sizeof s.cb) == 0 &&
+           memcmp(s.mb, c->b.marks, sizeof s.mb) == 0 &&
+           s.ha == c->a.head && s.hb == c->b.head && s.ticks == c->ticks;
+}
+
+static void test_failed_statements(void)
+{
+    MoopValue v, tin_v, box_v, world_v;
+    moop_eval_init();
+    if (!say("tin is a world", &tin_v) || !say("box is a world", &box_v) ||
+        !say("world", &world_v)) {
+        check(false, "the fixtures are born");
+        return;
+    }
+    MoopCore *tin = &tin_v.proto->core, *box = &box_v.proto->core;
+    MoopCore *world = &world_v.proto->core;
+    Snapshot t = snap(tin), b = snap(box), w = snap(world);
+
+    check(!say("tin ask maybe ask bogus", &v) && unmoved(tin, t),
+          "a failed send undoes the draw before it");
+    check(!say("5 mirrors tin ask bogus", &v) && unmoved(tin, t),
+          "a failed send undoes a deposit");
+    check(!say("tin mirrors box ask bogus", &v) && unmoved(tin, t) &&
+              unmoved(box, b),
+          "a failed send undoes an exchange on both bodies");
+    check(!say("5 mirrors tin mirrors box mirrors 9 ask bogus", &v) &&
+              unmoved(tin, t) && unmoved(box, b),
+          "several effects are undone in reverse order");
+
+    size_t held = moop_eval_bodies();
+    check(!say("a world ask bogus", &v) && unmoved(world, w),
+          "a failed statement undoes a birth: the parent is unmoved");
+    check(moop_eval_bodies() == held, "and the child is freed");
+    check(!say("true and a world", &v) && unmoved(world, w) &&
+              moop_eval_bodies() == held,
+          "a refused message undoes its argument's birth");
+
+    static const char *const mixed[] = {
+        "tin ask maybe", "5 mirrors tin", "a tin", "tin ask maybe",
+        "tin mirrors box", "box ask maybe", "a box", "tin ask bogus",
+    };
+    size_t at = 0;
+    check(!say_block("thing is", mixed, 8, &at) && at == 7 && unmoved(tin, t) &&
+              unmoved(box, b) && moop_eval_bodies() == held,
+          "a block that fails is undone whole");
+    check(!say("thing", &v), "and binds no name");
+
+    /* taught bodies: 16 rolls of 16 draws and a birth, then a failure;
+     * 256 draws also cross two 104-tick epochs */
+    static const char *const roll[] = {
+        "ask maybe", "ask maybe", "ask maybe", "ask maybe",
+        "ask maybe", "ask maybe", "ask maybe", "ask maybe",
+        "ask maybe", "ask maybe", "ask maybe", "ask maybe",
+        "ask maybe", "ask maybe", "ask maybe", "ask maybe",
+    };
+    static const char *const rolls[] = {
+        "ask roll", "ask roll", "ask roll", "ask roll", "a box",
+        "ask roll", "ask roll", "ask roll", "ask roll", "a box",
+        "ask roll", "ask roll", "ask roll", "ask roll", "mirrors box",
+        "ask bogus",
+    };
+    check(say_block("world ask roll is", roll, 16, NULL) &&
+              say_block("world ask rolls is", rolls, 16, NULL),
+          "nested messages are taught");
+    check(!say("tin ask rolls", &v) && unmoved(tin, t) && unmoved(box, b) &&
+              moop_eval_bodies() == held,
+          "a failure inside nested messages is undone whole");
+
+    check(say("tin ask maybe", &v) && tin->ticks == t.ticks + 1,
+          "a statement that succeeds keeps what it did");
+    Snapshot kept = snap(tin);
+    check(!say("bogus", &v) && unmoved(tin, kept),
+          "and a later failure undoes only its own");
+}
+
+static void test_sessions_never_prune(void)
+{
+    /* the same body stepped by hand, never pruned, over three epochs */
+    MoopValue v, pup;
+    moop_eval_init();
+    if (!say("pup is a world", &pup)) {
+        check(false, "the fixture is born");
+        return;
+    }
+    MoopCore *core = &pup.proto->core, twin;
+    Snapshot s = snap(core);
+    bool ma[8], mb[13];
+    moop_core_init(&twin, s.ca, ma, 8, s.cb, mb, 13);
+    bool ok = true;
+    for (int i = 0; i < 312; i++) {
+        ok = ok && say("pup ask maybe", &v);
+        moop_core_step(&twin);
+    }
+    check(ok && core->ticks == 312 && unmoved(core, snap(&twin)),
+          "no body is pruned during a session");
+}
+
 static void test_lexer(void)
 {
     MoopLexer lx;
@@ -813,5 +948,7 @@ int main(void)
     test_proto_generation();
     test_wiring_1_trace();
     test_reclaiming();
+    test_failed_statements();
+    test_sessions_never_prune();
     return failures;
 }

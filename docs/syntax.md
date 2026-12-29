@@ -262,9 +262,9 @@ teaching. A chain that begins with a word is headed by that name; only
   is read (*add takes one argument, and '6' would be a second*). A word
   followed by a term is a pipeline step, so `box add 5 x 7` is valid.
 - **Evaluated before dispatch**, receiver first, then the argument, then
-  the message is looked up. Whatever evaluating them did stands, even if
-  dispatch then refuses: `f and a w` births from `w` before `and`
-  refuses the proto (*and relates two truths*).
+  the message is looked up. If dispatch then refuses, the statement fails
+  and is undone whole: `f and a w` births from `w`, `and` refuses the
+  proto (*and relates two truths*), and `w` is back where it was.
 - **Strict arity.** The teaching decides whether a message takes
   something. `box ask add`, when `add` takes something, and `box size 5`,
   when `size` takes nothing, are refused with the form to write. `maybe`
