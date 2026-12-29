@@ -51,16 +51,19 @@ static void fire(MoopCore *core)
 {
     size_t ta = (core->a.head + 1) % core->a.len;
     size_t tb = (core->b.head + core->b.len - 1) % core->b.len;
-    bool c1 = core->a.cells[core->a.head];
-    bool c2 = core->b.cells[core->b.head];
-    if (c1 && c2) {
+    const bool *c1 = &core->a.cells[core->a.head];
+    const bool *c2 = &core->b.cells[core->b.head];
+    if (*c1 && *c2) {
         core->a.marks[core->a.head] = true;
         core->b.marks[core->b.head] = true;
         core->a.marks[ta] = true;
         core->b.marks[tb] = true;
     }
-    moop_ccnot(c1, c2, &core->a.cells[ta]);
-    moop_ccnot(c1, c2, &core->b.cells[tb]);
+    bool fired_a = moop_ccnot(c1, c2, &core->a.cells[ta]);
+    bool fired_b = moop_ccnot(c1, c2, &core->b.cells[tb]);
+    assert(fired_a && fired_b); /* init's length check rules out aliases */
+    (void)fired_a;
+    (void)fired_b;
 }
 
 void moop_core_step(MoopCore *core)

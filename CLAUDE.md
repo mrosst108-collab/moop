@@ -51,7 +51,7 @@ The object ladder (`src/proto.{h,c}`): the system-facing actor generates the sys
 
 Preserve both rules when extending the object model: generation may cross the boundary (in that one shape); delegation never does.
 
-When adding operators, put them in the layer that matches their information behavior: if it loses information it cannot be a gate; if it's self-inverse it belongs in `gates.{h,c}` and must be covered by a self-inverse test in `tests/test_core.c`.
+When adding operators, put them in the layer that matches their information behavior: if it loses information it cannot be a gate; if it's self-inverse it belongs in `gates.{h,c}` and must be covered by a self-inverse test in `tests/test_core.c`. Controlled gates take controls by address and refuse, before writing, a target that is one of their controls.
 
 ## Commands
 

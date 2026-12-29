@@ -31,10 +31,12 @@ static void test_ccnot_truth_table(void)
     for (int c1 = 0; c1 <= 1; c1++)
         for (int c2 = 0; c2 <= 1; c2++)
             for (int t = 0; t <= 1; t++) {
-                bool target = t;
-                moop_ccnot(c1, c2, &target);
+                bool k1 = c1, k2 = c2, target = t;
+                bool fired = moop_ccnot(&k1, &k2, &target);
                 bool expected = t ^ (c1 && c2);
-                check(target == expected, "ccnot truth table entry");
+                check(fired && target == expected, "ccnot truth table entry");
+                fired = moop_ccnot(&k1, &k2, &target);
+                check(fired && target == t, "ccnot is self-inverse");
             }
 }
 
@@ -99,18 +101,39 @@ static void test_reversible_gates(void)
     moop_not(&x);
     check(x == true, "not is self-inverse");
 
-    moop_cnot(true, &y);
-    check(y == true, "cnot flips target when control set");
-    moop_cnot(false, &y);
-    check(y == true, "cnot leaves target when control clear");
-    moop_cnot(true, &y);
-    check(y == false, "cnot is self-inverse");
+    const bool on = true, off = false;
+    check(moop_cnot(&on, &y) && y == true,
+          "cnot flips target when control set");
+    check(moop_cnot(&off, &y) && y == true,
+          "cnot leaves target when control clear");
+    check(moop_cnot(&on, &y) && y == false, "cnot is self-inverse");
 
     x = true; y = false;
     moop_swap(&x, &y);
     check(x == false && y == true, "swap exchanges");
     moop_swap(&x, &y);
     check(x == true && y == false, "swap is self-inverse");
+}
+
+static void test_gates_refuse_aliases(void)
+{
+    /* x ^= x would erase x: the gate must refuse and leave x alone */
+    for (int v = 0; v <= 1; v++) {
+        const bool on = true;
+        bool x = v;
+        check(!moop_cnot(&x, &x) && x == v,
+              "cnot refuses an aliased target, unchanged");
+        x = v;
+        check(!moop_ccnot(&x, &on, &x) && x == v,
+              "ccnot refuses target = first control, unchanged");
+        x = v;
+        check(!moop_ccnot(&on, &x, &x) && x == v,
+              "ccnot refuses target = second control, unchanged");
+        x = v;
+        bool t = false;
+        check(moop_ccnot(&x, &x, &t) && t == v,
+              "ccnot allows its controls to share a cell");
+    }
 }
 
 static void test_irreversible_logic(void)
@@ -714,6 +737,7 @@ int main(void)
     test_parser();
     test_ccnot_truth_table();
     test_reversible_gates();
+    test_gates_refuse_aliases();
     test_counter_rotation();
     test_gate_computes();
     test_reversibility();

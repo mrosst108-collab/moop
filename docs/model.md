@@ -190,6 +190,11 @@ Segregation rules:
   touch RAM.
 - Irreversible operators act only on user-facing values; they must never
   write system memory.
+- What places an operator is whether its input can be recovered, not
+  whether it has side effects: AND is pure and still loses information.
+- A controlled gate whose target is one of its controls would erase that
+  cell (`x ^= x`), so CNOT and CCNOT take controls by address and refuse
+  the alias before writing.
 - **Bridging is sanctioned only in one shape**: reversible effect inside,
   irreversible observation outside. MAYBE is the primitive bridge:
   `moop_maybe(core)` advances the reversible core one tick and observes the
