@@ -6,7 +6,7 @@ checked against the real C core by `tests/test_state_model.c`; the numbers in
 the pruning and period tables come from `tests/exhaustive.c`.
 
 $$
-\mathsf{MOOP}_{v0.2}=\Big(K_{\rm mem},\;Z_{\rm core},\;Z_{\rm marks},\;
+\mathsf{MOOP}_{v0.2}=\Big(K_{\rm mem},\;Z_{\rm core},\;Z_{\rm aux},\;
 \mathsf{Op}^{\rm bij}\sqcup\mathsf{Op}^{\rm emb}\sqcup\mathsf{Op}^{\rm loss},\;
 G_{\rm state},\;K_{\rm exec},\;\mathsf{Reflect}_{\rm OPEN}\Big)
 $$
@@ -15,7 +15,7 @@ $$
 |---|---|
 | $K_{\rm mem}$ | Memory sites and their adjacency: two cycles, of lengths $L_A$ and $L_B$ |
 | $Z_{\rm core}$ | Cell contents and head positions |
-| $Z_{\rm marks}$ | Causal marks and the epoch's tick count, which govern pruning |
+| $Z_{\rm aux}$ | Auxiliary state governing pruning: causal marks and the epoch's tick count |
 | $\mathsf{Op}^{\rm bij}$ | Bijections of a fixed state space |
 | $\mathsf{Op}^{\rm emb}$ | Injections that are not onto |
 | $\mathsf{Op}^{\rm loss}$ | Non-injective maps |
@@ -28,9 +28,9 @@ $$
 $$
 Z_{\rm core}=\{0,1\}^{L_A+L_B}\times\mathbb Z_{L_A}\times\mathbb Z_{L_B},
 \qquad
-Z_{\rm marks}=\{0,1\}^{L_A+L_B}\times\mathbb N,
+Z_{\rm aux}=\{0,1\}^{L_A+L_B}\times\mathbb N=(\text{marks},n_{\rm tick}),
 \qquad
-Z_{\rm full}=Z_{\rm core}\times Z_{\rm marks}.
+Z_{\rm full}=Z_{\rm core}\times Z_{\rm aux}.
 $$
 
 Each component is necessary: two states that differ only in that component
@@ -76,7 +76,7 @@ bits to one.
 Bijections compose to bijections and embeddings to embeddings. A composition
 that begins with a lossy map is lossy, so pruning loss accumulates: at (4,6)
 the 1,024 initial states become 682, 521 and 431 distinct states after one,
-two and three epochs.
+two and three epochs *(tested)*.
 
 ## 3. Scope of reversibility
 
@@ -143,14 +143,20 @@ in a prune, from every cell assignment, with heads at (0,0) and marks clear.
 | (8,12) | 629,598 / 1,048,576 | 60.04% | 14,641 | 14 | 24 / 96 |
 | (8,13) | 9,624 / 2,097,152 | 0.459% | 8,447 | 14 | 104 / 104 |
 
-The interpreter's bodies use (8,13). The interpreter itself does not
-currently prune; pruning is reached through the C API.
+These are losses in one epoch. They do not bound the loss over many.
+
+**API and language.** $\mathsf{Prune}\in\mathsf{CAPI}$ but
+$\mathsf{Prune}\notin\mathsf{Interpreter}$. The interpreter's bodies use
+(8,13), but nothing it runs calls `moop_core_prune` or `moop_core_run`, so no
+program can cause or observe a prune.
 
 Garbage bits are $b_{\min}=\lceil\log_2\max_y|p^{-1}(y)|\rceil$: the extra bits
 a reversible embedding needs in the worst case. They are not an average
 entropy or a heat.
 
-An unmarked cell supports three separate claims:
+Being unmarked is a property of a cell **at an epoch** $t$: it took part in no
+firing during that epoch. It is not a theorem of independence, of the other
+cells or of future computation. Three separate claims follow:
 
 1. **Zeroing it preserves the elapsed epoch.** Replaying from the zeroed cells
    gives the same marks and the same marked cells. An unmarked cell was never
@@ -162,7 +168,7 @@ An unmarked cell supports three separate claims:
    some other cell in 7,234 of 8,326 cases at (5,7).
 3. **Zeroing it can change the future.** The cell might have fired in a later
    epoch. At (4,6), one further epoch differs on the marked cells for 193 of
-   1,024 initial states *(tested that such states exist)*.
+   1,024 initial states *(tested)*.
 
 ## 6. Reflection
 

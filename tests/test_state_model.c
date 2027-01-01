@@ -274,9 +274,8 @@ static void test_prune(void)
         future += ((body_cells(&x) ^ body_cells(&kept)) & marks) != 0;
     }
     check(replays, "zeroing unmarked cells preserves the elapsed epoch");
-    printf("#      future of marked cells differs in %zu of 1024 at (4,6)\n",
-           future);
-    check(future > 0, "zeroing unmarked cells can change later epochs");
+    check(future == 193,
+          "zeroing unmarked cells changes the next epoch in 193 of 1024 states");
 }
 
 static void test_unmarked_is_not_independent(void)
@@ -326,11 +325,9 @@ static size_t image_after(size_t epochs)
 
 static void test_loss_accumulates(void)
 {
-    size_t one = image_after(1), two = image_after(2), three = image_after(3);
-    printf("#      distinct states left at (4,6): 1024, %zu, %zu, %zu\n",
-           one, two, three);
-    check(one < 1024 && two < one && three < two,
-          "pruning loss accumulates over epochs");
+    check(image_after(1) == 682 && image_after(2) == 521
+          && image_after(3) == 431,
+          "pruning loss accumulates: 1024, 682, 521, 431 states at (4,6)");
 }
 
 static void test_ordering(void)
