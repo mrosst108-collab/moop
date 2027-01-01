@@ -24,11 +24,12 @@ $(BUILD):
 $(TESTBIN): $(BUILD)/%: tests/%.c tests/body.h $(filter-out $(BUILD)/main.o,$(OBJ)) | $(BUILD)
 	$(CC) $(CFLAGS) -Isrc -o $@ $(filter-out %.h,$^)
 
-# Optimized: it runs the core over millions of states.
-$(BUILD)/exhaustive: tests/exhaustive.c tests/body.h src/tapeloop.c src/gates.c $(HDR) | $(BUILD)
-	$(CC) $(CFLAGS) -O2 -Isrc -o $@ $(filter %.c,$^)
+# Optimized: these run the core over millions of states.
+ENUMBIN := $(BUILD)/exhaustive $(BUILD)/epochs $(BUILD)/test_epoch_map
+$(ENUMBIN): $(BUILD)/%: tests/%.c tests/body.h tests/epoch_map.h src/tapeloop.c src/gates.c $(HDR) | $(BUILD)
+	$(CC) $(CFLAGS) -O2 -Isrc -o $@ $(filter %.c,$^) -lm
 
-test: $(BIN) $(TESTBIN) $(BUILD)/exhaustive
+test: $(BIN) $(TESTBIN) $(ENUMBIN)
 	sh tests/run_tests.sh
 
 clean:

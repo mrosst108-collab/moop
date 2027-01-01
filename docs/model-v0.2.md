@@ -143,7 +143,8 @@ in a prune, from every cell assignment, with heads at (0,0) and marks clear.
 | (8,12) | 629,598 / 1,048,576 | 60.04% | 14,641 | 14 | 24 / 96 |
 | (8,13) | 9,624 / 2,097,152 | 0.459% | 8,447 | 14 | 104 / 104 |
 
-These are losses in one epoch. They do not bound the loss over many.
+These are losses in one epoch. They do not bound the loss over
+many, which [model-v0.3.md](model-v0.3.md) defines.
 
 **API and language.** $\mathsf{Prune}\in\mathsf{CAPI}$ but
 $\mathsf{Prune}\notin\mathsf{Interpreter}$. The interpreter's bodies use

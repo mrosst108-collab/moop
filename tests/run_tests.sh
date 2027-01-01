@@ -14,10 +14,40 @@ check() {
     fi
 }
 
+# The enumerations are independent, so run them side by side.
+PAIRS="2-3 3-4 3-5 4-6 5-6 5-7 4-8 6-6 6-8 6-9 8-12 8-13"
+build/exhaustive > build/exhaustive.out &
+for pair in $PAIRS; do
+    build/epochs "${pair%-*}" "${pair#*-}" > "build/epochs-$pair.out" &
+done
+
 check "--version prints version" "moop 0.6.0" "$("$BIN" --version)"
 check "core unit tests pass" "0" "$(build/test_core > /dev/null; echo $?)"
-check "state model tests pass" "0" "$(build/test_state_model > /dev/null; echo $?)"
-check "exhaustive core enumeration matches tests/exhaustive.csv" "$(cat tests/exhaustive.csv)" "$(build/exhaustive)"
+for suite in test_state_model test_epoch_map; do
+    status=0
+    "build/$suite" > "build/$suite.out" || status=$?
+    check "$suite passes" "0" "$status"
+done
+
+wait
+check "core enumeration matches tests/exhaustive.csv" "same" \
+    "$(cmp -s tests/exhaustive.csv build/exhaustive.out && echo same)"
+{
+    printf 'id\tsource_commit\tlen_a\tlen_b\tstart\tassertion\texpected\tmethod\n'
+    for pair in $PAIRS; do cat "build/epochs-$pair.out"; done
+} > build/audit-results.out
+check "epoch enumeration matches tests/audit-results.tsv" "same" \
+    "$(cmp -s tests/audit-results.tsv build/audit-results.out && echo same)"
+
+# Every audit card must rest on an assertion that exists and passes now.
+# Columns: card, test suite, assertion; the rest is for the reader.
+stale=$(tail -n +2 tests/audit-cards.tsv | while IFS="$(printf '\t')" read -r card suite assertion rest; do
+    [ "$suite" = none ] && continue
+    grep -qxF "ok   - $assertion" "build/$suite.out" || echo "$card: $assertion"
+done)
+check "every audit card rests on a passing assertion" "" "$stale"
+check "only the core itself can prune, never the interpreter" "src/tapeloop.c" \
+    "$(grep -lE 'moop_core_(run|prune)' src/*.c)"
 check "quit exits the repl cleanly" "0" "$(printf 'quit\n' | "$BIN" >/dev/null 2>&1; echo $?)"
 check "repl reports lex errors" "error: unexpected character '@'" "$(printf 'a @ b\nquit\n' | "$BIN" 2>&1 >/dev/null)"
 

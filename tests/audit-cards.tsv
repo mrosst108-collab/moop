@@ -1,0 +1,29 @@
+card	suite	assertion	spec	source_commit	state_space	loop_pairs	classification	verdict	loss	obstruction	compatibility_warrant
+bijective-class	test_state_model	step is a bijection on (cells, heads)	v0.2 s2	f66507d	Z_core	5-7	bijective	MATCH	none	marks are not restored	holds on Z_core only
+bijective-class	test_state_model	step_back inverts step on (cells, heads)	v0.2 s2	f66507d	Z_core	5-7	bijective	MATCH	none	marks are not restored	holds on Z_core only
+bijective-class	test_state_model	deposit is a self-inverse bijection on cells	v0.2 s2	f66507d	Z_core	3-4	bijective	MATCH	none	marks are not restored	holds on Z_core only
+bijective-class	test_state_model	exchange is a self-inverse bijection on cells and marks	v0.2 s2	f66507d	Z_full	3-4	bijective	MATCH	none	none	holds on Z_full
+embedding-class	test_state_model	maybe is injective: core -> core x bit	v0.2 s2	f66507d	Z_core -> Z_core x Y	3-4	embedding	MATCH	none while the core is kept	not onto	composes with bijective-class on Z_core
+embedding-class	test_state_model	birth is injective: parent -> parent x child	v0.2 s2	f66507d	Z_core -> Z_core x Y	3-4	embedding	MATCH	none while the core is kept	not onto	composes with bijective-class on Z_core
+embedding-class	test_state_model	embeddings compose: repeated maybe stays injective	v0.2 s2	f66507d	Z_core -> Z_core x Y	3-4	embedding	MATCH	none while the core is kept	not onto	composes with bijective-class on Z_core
+pruning	test_state_model	zeroing unmarked cells preserves the elapsed epoch	v0.2 s5	f66507d	Z_full	4-6	lossy	MATCH	unmarked set bits	no inverse without garbage	needs Z_full
+pruning	test_state_model	zeroing unmarked cells changes the next epoch in 193 of 1024 states	v0.2 s5	f66507d	Z_full	4-6	lossy	MATCH	unmarked set bits	no inverse without garbage	needs Z_full
+pruning	test_state_model	pruning loss accumulates: 1024, 682, 521, 431 states at (4,6)	v0.2 s5	f66507d	Z_full	4-6	lossy	MATCH	unmarked set bits	no inverse without garbage	needs Z_full
+ccg-substrate	test_state_model	a step writes only the two cells its heads select	v0.2 s1	f66507d	K_mem	5-7	incidence	CONDITIONAL	gate semantics and marks	support moves with the heads	incidence only
+tensor-representation	none	none	v0.2 s2	f66507d	finite maps	none	functional	MATCH	none	matrices are not built	follows from composition of functions
+physical-adapter	none	none	v0.2 s7	f66507d	none declared	none	none	CONDITIONAL	not stated	no erasure model; bath; temperature or input distribution	none
+epoch-map	test_epoch_map	the epoch map is lcm steps and then a prune	v0.3 s1	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	set bits outside the causal web	C API only	composes with itself on X
+epoch-map	test_epoch_map	an epoch returns heads, marks and ticks to their start	v0.3 s1	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	set bits outside the causal web	C API only	composes with itself on X
+epoch-map	test_epoch_map	one run of three epochs is the epoch map three times	v0.3 s1	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	set bits outside the causal web	C API only	composes with itself on X
+epoch-map	test_epoch_map	other starting heads only relabel the cells	v0.3 s1	f66507d	X (cells at an epoch boundary)	4-6	lossy	MATCH	set bits outside the causal web	C API only	composes with itself on X
+image-filtration	test_epoch_map	a state that erases bits collides with its trimmed twin	v0.3 s2-3	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	transient layers A_n	transient states have no infinite past	holds on X
+image-filtration	test_epoch_map	the epoch map is injective on states that erase nothing	v0.3 s2-3	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	transient layers A_n	transient states have no infinite past	holds on X
+image-filtration	test_epoch_map	the first layer has as many states as erase bits	v0.3 s2-3	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	transient layers A_n	transient states have no infinite past	holds on X
+image-filtration	test_epoch_map	peeling matches repeated image enumeration	v0.3 s2-3	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	transient layers A_n	transient states have no infinite past	holds on X
+recurrent-dynamics	test_epoch_map	the epoch map is a bijection on the eventual image	v0.3 s4	f66507d	S_inf	all up to 6-9	bijective	MATCH	none on S_inf	set bits may still be erased	holds on S_inf only
+recurrent-dynamics	test_epoch_map	every state of the eventual image lies on a cycle	v0.3 s4	f66507d	S_inf	all up to 6-9	bijective	MATCH	none on S_inf	set bits may still be erased	holds on S_inf only
+recurrent-dynamics	test_epoch_map	a recurrent state that erases bits has a transient twin	v0.3 s4	f66507d	S_inf	all up to 6-9	bijective	MATCH	none on S_inf	set bits may still be erased	holds on S_inf only
+recurrent-dynamics	test_epoch_map	three recurrent states at (4,6) erase bits every time round	v0.3 s4	f66507d	S_inf	4-6	bijective	MATCH	none on S_inf	set bits may still be erased	holds on S_inf only
+cumulative-loss	test_epoch_map	the largest fibre never shrinks	v0.3 s5	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	fibres of E^k	no inverse without G_k garbage bits	holds on X
+cumulative-loss	test_epoch_map	the largest fibre is final once the image is stable	v0.3 s5	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	fibres of E^k	no inverse without G_k garbage bits	holds on X
+cumulative-loss	test_epoch_map	fibres merge exactly in the epochs where the image shrinks	v0.3 s5	f66507d	X (cells at an epoch boundary)	all up to 6-9	lossy	MATCH	fibres of E^k	no inverse without G_k garbage bits	holds on X

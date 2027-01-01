@@ -1,0 +1,321 @@
+id	source_commit	len_a	len_b	start	assertion	expected	method
+2-3/states	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	states	32	enumeration
+2-3/states_erasing_bits@1	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	10	enumeration
+2-3/tau_img	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	tau_img	1	peeling
+2-3/eventual_image	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	eventual_image	22	peeling
+2-3/recurrent_erasing_bits	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	0	peeling
+2-3/layer_sizes	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	10*1	peeling
+2-3/cycle_lengths	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*1 5*2 11*1	cycle walk
+2-3/image_size@1	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	image_size@1	22	fibres of E^k
+2-3/max_fibre@1	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	11	fibres of E^k
+2-3/garbage_bits@1	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	4	fibres of E^k
+2-3/uniform_entropy_bits@1	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	1.1892	fibres of E^k
+2-3/image_size@2	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	image_size@2	22	fibres of E^k
+2-3/max_fibre@2	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	11	fibres of E^k
+2-3/garbage_bits@2	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	4	fibres of E^k
+2-3/uniform_entropy_bits@2	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	1.1892	fibres of E^k
+2-3/tau_fibre	f66507d	2	3	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+3-4/states	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	states	128	enumeration
+3-4/states_erasing_bits@1	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	22	enumeration
+3-4/tau_img	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	tau_img	1	peeling
+3-4/eventual_image	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	eventual_image	106	peeling
+3-4/recurrent_erasing_bits	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	0	peeling
+3-4/layer_sizes	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	22*1	peeling
+3-4/cycle_lengths	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*1 5*4 7*3 11*3 31*1	cycle walk
+3-4/image_size@1	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	image_size@1	106	fibres of E^k
+3-4/max_fibre@1	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	23	fibres of E^k
+3-4/garbage_bits@1	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	5	fibres of E^k
+3-4/uniform_entropy_bits@1	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	0.8128	fibres of E^k
+3-4/image_size@2	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	image_size@2	106	fibres of E^k
+3-4/max_fibre@2	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	23	fibres of E^k
+3-4/garbage_bits@2	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	5	fibres of E^k
+3-4/uniform_entropy_bits@2	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	0.8128	fibres of E^k
+3-4/tau_fibre	f66507d	3	4	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+3-5/states	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	states	256	enumeration
+3-5/states_erasing_bits@1	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	38	enumeration
+3-5/tau_img	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	tau_img	1	peeling
+3-5/eventual_image	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	eventual_image	218	peeling
+3-5/recurrent_erasing_bits	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	0	peeling
+3-5/layer_sizes	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	38*1	peeling
+3-5/cycle_lengths	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*1 5*5 83*1 109*1	cycle walk
+3-5/image_size@1	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	image_size@1	218	fibres of E^k
+3-5/max_fibre@1	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	39	fibres of E^k
+3-5/garbage_bits@1	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	6	fibres of E^k
+3-5/uniform_entropy_bits@1	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	0.8052	fibres of E^k
+3-5/image_size@2	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	image_size@2	218	fibres of E^k
+3-5/max_fibre@2	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	39	fibres of E^k
+3-5/garbage_bits@2	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	6	fibres of E^k
+3-5/uniform_entropy_bits@2	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	0.8052	fibres of E^k
+3-5/tau_fibre	f66507d	3	5	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+4-6/states	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	states	1024	enumeration
+4-6/states_erasing_bits@1	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	342	enumeration
+4-6/tau_img	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	tau_img	41	peeling
+4-6/eventual_image	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	eventual_image	131	peeling
+4-6/recurrent_erasing_bits	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	3	peeling
+4-6/layer_sizes	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	342*1 161*1 90*1 58*1 45*1 27*1 19*1 17*1 13*1 12*2 10*1 8*1 7*5 6*1 4*3 3*3 2*1 1*15	peeling
+4-6/cycle_lengths	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*13 2*16 3*3 4*12 5*4 9*1	cycle walk
+4-6/image_size@1	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	image_size@1	682	fibres of E^k
+4-6/max_fibre@1	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	121	fibres of E^k
+4-6/garbage_bits@1	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	7	fibres of E^k
+4-6/uniform_entropy_bits@1	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	1.3025	fibres of E^k
+4-6/image_size@2	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	image_size@2	521	fibres of E^k
+4-6/max_fibre@2	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	121	fibres of E^k
+4-6/garbage_bits@2	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	7	fibres of E^k
+4-6/uniform_entropy_bits@2	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	1.7132	fibres of E^k
+4-6/image_size@3	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	image_size@3	431	fibres of E^k
+4-6/max_fibre@3	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@3	121	fibres of E^k
+4-6/garbage_bits@3	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@3	7	fibres of E^k
+4-6/uniform_entropy_bits@3	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@3	2.0164	fibres of E^k
+4-6/image_size@10	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	image_size@10	240	fibres of E^k
+4-6/max_fibre@10	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@10	121	fibres of E^k
+4-6/garbage_bits@10	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@10	7	fibres of E^k
+4-6/uniform_entropy_bits@10	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@10	2.8866	fibres of E^k
+4-6/image_size@41	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	image_size@41	131	fibres of E^k
+4-6/max_fibre@41	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@41	121	fibres of E^k
+4-6/garbage_bits@41	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@41	7	fibres of E^k
+4-6/uniform_entropy_bits@41	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@41	3.9925	fibres of E^k
+4-6/image_size@42	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	image_size@42	131	fibres of E^k
+4-6/max_fibre@42	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@42	121	fibres of E^k
+4-6/garbage_bits@42	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@42	7	fibres of E^k
+4-6/uniform_entropy_bits@42	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@42	3.9925	fibres of E^k
+4-6/tau_fibre	f66507d	4	6	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+5-6/states	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	states	2048	enumeration
+5-6/states_erasing_bits@1	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	94	enumeration
+5-6/tau_img	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	tau_img	1	peeling
+5-6/eventual_image	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	eventual_image	1954	peeling
+5-6/recurrent_erasing_bits	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	0	peeling
+5-6/layer_sizes	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	94*1	peeling
+5-6/cycle_lengths	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*1 2*30 5*5 22*2 37*1 49*1 172*2 217*2 437*1 523*1	cycle walk
+5-6/image_size@1	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	image_size@1	1954	fibres of E^k
+5-6/max_fibre@1	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	95	fibres of E^k
+5-6/garbage_bits@1	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	7	fibres of E^k
+5-6/uniform_entropy_bits@1	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	0.3048	fibres of E^k
+5-6/image_size@2	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	image_size@2	1954	fibres of E^k
+5-6/max_fibre@2	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	95	fibres of E^k
+5-6/garbage_bits@2	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	7	fibres of E^k
+5-6/uniform_entropy_bits@2	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	0.3048	fibres of E^k
+5-6/tau_fibre	f66507d	5	6	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+5-7/states	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	states	4096	enumeration
+5-7/states_erasing_bits@1	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	158	enumeration
+5-7/tau_img	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	tau_img	1	peeling
+5-7/eventual_image	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	eventual_image	3938	peeling
+5-7/recurrent_erasing_bits	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	0	peeling
+5-7/layer_sizes	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	158*1	peeling
+5-7/cycle_lengths	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*1 3*7 7*7 8*7 14*7 67*1 96*1 143*1 246*1 544*1 1193*1 1424*1	cycle walk
+5-7/image_size@1	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	image_size@1	3938	fibres of E^k
+5-7/max_fibre@1	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	159	fibres of E^k
+5-7/garbage_bits@1	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	8	fibres of E^k
+5-7/uniform_entropy_bits@1	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	0.2839	fibres of E^k
+5-7/image_size@2	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	image_size@2	3938	fibres of E^k
+5-7/max_fibre@2	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	159	fibres of E^k
+5-7/garbage_bits@2	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	8	fibres of E^k
+5-7/uniform_entropy_bits@2	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	0.2839	fibres of E^k
+5-7/tau_fibre	f66507d	5	7	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+4-8/states	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	states	4096	enumeration
+4-8/states_erasing_bits@1	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	3242	enumeration
+4-8/tau_img	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	tau_img	8	peeling
+4-8/eventual_image	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	eventual_image	82	peeling
+4-8/recurrent_erasing_bits	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	16	peeling
+4-8/layer_sizes	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	3242*1 539*1 156*1 27*1 16*1 15*2 4*1	peeling
+4-8/cycle_lengths	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*1 2*24 33*1	cycle walk
+4-8/image_size@1	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	image_size@1	854	fibres of E^k
+4-8/max_fibre@1	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	625	fibres of E^k
+4-8/garbage_bits@1	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	10	fibres of E^k
+4-8/uniform_entropy_bits@1	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	4.0716	fibres of E^k
+4-8/image_size@2	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	image_size@2	315	fibres of E^k
+4-8/max_fibre@2	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	625	fibres of E^k
+4-8/garbage_bits@2	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	10	fibres of E^k
+4-8/uniform_entropy_bits@2	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	5.2919	fibres of E^k
+4-8/image_size@3	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	image_size@3	159	fibres of E^k
+4-8/max_fibre@3	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@3	625	fibres of E^k
+4-8/garbage_bits@3	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@3	10	fibres of E^k
+4-8/uniform_entropy_bits@3	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@3	5.6547	fibres of E^k
+4-8/image_size@8	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	image_size@8	82	fibres of E^k
+4-8/max_fibre@8	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@8	625	fibres of E^k
+4-8/garbage_bits@8	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@8	10	fibres of E^k
+4-8/uniform_entropy_bits@8	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@8	6.5208	fibres of E^k
+4-8/image_size@9	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	image_size@9	82	fibres of E^k
+4-8/max_fibre@9	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@9	625	fibres of E^k
+4-8/garbage_bits@9	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@9	10	fibres of E^k
+4-8/uniform_entropy_bits@9	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@9	6.5208	fibres of E^k
+4-8/tau_fibre	f66507d	4	8	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+6-6/states	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	states	4096	enumeration
+6-6/states_erasing_bits@1	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	3680	enumeration
+6-6/tau_img	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	tau_img	6	peeling
+6-6/eventual_image	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	eventual_image	128	peeling
+6-6/recurrent_erasing_bits	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	0	peeling
+6-6/layer_sizes	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	3680*1 180*1 68*1 24*1 12*1 4*1	peeling
+6-6/cycle_lengths	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*1 2*32 21*3	cycle walk
+6-6/image_size@1	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	image_size@1	416	fibres of E^k
+6-6/max_fibre@1	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	729	fibres of E^k
+6-6/garbage_bits@1	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	10	fibres of E^k
+6-6/uniform_entropy_bits@1	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	5.3492	fibres of E^k
+6-6/image_size@2	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	image_size@2	236	fibres of E^k
+6-6/max_fibre@2	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	729	fibres of E^k
+6-6/garbage_bits@2	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	10	fibres of E^k
+6-6/uniform_entropy_bits@2	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	5.8461	fibres of E^k
+6-6/image_size@3	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	image_size@3	168	fibres of E^k
+6-6/max_fibre@3	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@3	729	fibres of E^k
+6-6/garbage_bits@3	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@3	10	fibres of E^k
+6-6/uniform_entropy_bits@3	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@3	6.0629	fibres of E^k
+6-6/image_size@6	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	image_size@6	128	fibres of E^k
+6-6/max_fibre@6	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@6	729	fibres of E^k
+6-6/garbage_bits@6	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@6	10	fibres of E^k
+6-6/uniform_entropy_bits@6	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@6	6.2025	fibres of E^k
+6-6/image_size@7	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	image_size@7	128	fibres of E^k
+6-6/max_fibre@7	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	max_fibre@7	729	fibres of E^k
+6-6/garbage_bits@7	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@7	10	fibres of E^k
+6-6/uniform_entropy_bits@7	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@7	6.2025	fibres of E^k
+6-6/tau_fibre	f66507d	6	6	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+6-8/states	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	states	16384	enumeration
+6-8/states_erasing_bits@1	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	3573	enumeration
+6-8/tau_img	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	tau_img	112	peeling
+6-8/eventual_image	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	eventual_image	715	peeling
+6-8/recurrent_erasing_bits	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	0	peeling
+6-8/layer_sizes	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	3573*1 2049*1 1432*1 1012*1 842*1 741*1 621*1 566*1 506*1 434*1 386*1 345*1 310*1 261*1 223*1 193*1 170*1 148*1 138*1 120*1 111*1 104*1 97*1 86*1 81*1 75*1 71*1 67*1 65*1 59*1 52*1 49*1 48*1 45*1 44*1 39*1 36*1 31*1 26*1 24*2 23*1 22*2 21*1 18*1 17*1 15*2 13*2 12*3 8*2 7*3 5*2 4*12 3*1 2*14 1*24	peeling
+6-8/cycle_lengths	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*85 2*64 3*36 4*24 5*24 9*12 35*2	cycle walk
+6-8/image_size@1	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	image_size@1	12811	fibres of E^k
+6-8/max_fibre@1	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	529	fibres of E^k
+6-8/garbage_bits@1	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	10	fibres of E^k
+6-8/uniform_entropy_bits@1	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	0.7381	fibres of E^k
+6-8/image_size@2	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	image_size@2	10762	fibres of E^k
+6-8/max_fibre@2	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	529	fibres of E^k
+6-8/garbage_bits@2	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	10	fibres of E^k
+6-8/uniform_entropy_bits@2	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	1.1065	fibres of E^k
+6-8/image_size@3	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	image_size@3	9330	fibres of E^k
+6-8/max_fibre@3	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@3	529	fibres of E^k
+6-8/garbage_bits@3	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@3	10	fibres of E^k
+6-8/uniform_entropy_bits@3	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@3	1.3883	fibres of E^k
+6-8/image_size@10	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	image_size@10	4608	fibres of E^k
+6-8/max_fibre@10	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@10	529	fibres of E^k
+6-8/garbage_bits@10	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@10	10	fibres of E^k
+6-8/uniform_entropy_bits@10	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@10	2.7861	fibres of E^k
+6-8/image_size@100	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	image_size@100	727	fibres of E^k
+6-8/max_fibre@100	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@100	529	fibres of E^k
+6-8/garbage_bits@100	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@100	10	fibres of E^k
+6-8/uniform_entropy_bits@100	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@100	6.3714	fibres of E^k
+6-8/image_size@112	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	image_size@112	715	fibres of E^k
+6-8/max_fibre@112	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@112	529	fibres of E^k
+6-8/garbage_bits@112	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@112	10	fibres of E^k
+6-8/uniform_entropy_bits@112	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@112	6.3799	fibres of E^k
+6-8/image_size@113	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	image_size@113	715	fibres of E^k
+6-8/max_fibre@113	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	max_fibre@113	529	fibres of E^k
+6-8/garbage_bits@113	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@113	10	fibres of E^k
+6-8/uniform_entropy_bits@113	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@113	6.3799	fibres of E^k
+6-8/tau_fibre	f66507d	6	8	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+6-9/states	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	states	32768	enumeration
+6-9/states_erasing_bits@1	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	16374	enumeration
+6-9/tau_img	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	tau_img	228	peeling
+6-9/eventual_image	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	eventual_image	636	peeling
+6-9/recurrent_erasing_bits	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	69	peeling
+6-9/layer_sizes	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	16374*1 6420*1 3009*1 1659*1 1080*1 699*1 496*1 393*1 299*1 216*1 155*1 138*1 112*1 98*1 79*1 72*1 62*1 55*1 49*1 42*1 35*1 27*1 24*2 18*1 16*1 15*1 11*1 10*1 9*2 8*1 7*4 6*5 5*24 4*3 3*4 2*61 1*95	peeling
+6-9/cycle_lengths	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*19 2*186 4*32 6*1 8*6 9*4 27*1	cycle walk
+6-9/image_size@1	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	image_size@1	16394	fibres of E^k
+6-9/max_fibre@1	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	1331	fibres of E^k
+6-9/garbage_bits@1	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	11	fibres of E^k
+6-9/uniform_entropy_bits@1	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	1.8976	fibres of E^k
+6-9/image_size@2	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	image_size@2	9974	fibres of E^k
+6-9/max_fibre@2	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	1331	fibres of E^k
+6-9/garbage_bits@2	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	11	fibres of E^k
+6-9/uniform_entropy_bits@2	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	2.9717	fibres of E^k
+6-9/image_size@3	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	image_size@3	6965	fibres of E^k
+6-9/max_fibre@3	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	max_fibre@3	1331	fibres of E^k
+6-9/garbage_bits@3	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@3	11	fibres of E^k
+6-9/uniform_entropy_bits@3	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@3	3.5470	fibres of E^k
+6-9/image_size@10	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	image_size@10	2123	fibres of E^k
+6-9/max_fibre@10	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	max_fibre@10	1331	fibres of E^k
+6-9/garbage_bits@10	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@10	11	fibres of E^k
+6-9/uniform_entropy_bits@10	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@10	5.0017	fibres of E^k
+6-9/image_size@100	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	image_size@100	797	fibres of E^k
+6-9/max_fibre@100	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	max_fibre@100	1331	fibres of E^k
+6-9/garbage_bits@100	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@100	11	fibres of E^k
+6-9/uniform_entropy_bits@100	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@100	6.8152	fibres of E^k
+6-9/image_size@228	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	image_size@228	636	fibres of E^k
+6-9/max_fibre@228	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	max_fibre@228	1331	fibres of E^k
+6-9/garbage_bits@228	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@228	11	fibres of E^k
+6-9/uniform_entropy_bits@228	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@228	7.8033	fibres of E^k
+6-9/image_size@229	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	image_size@229	636	fibres of E^k
+6-9/max_fibre@229	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	max_fibre@229	1331	fibres of E^k
+6-9/garbage_bits@229	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@229	11	fibres of E^k
+6-9/uniform_entropy_bits@229	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@229	7.8033	fibres of E^k
+6-9/tau_fibre	f66507d	6	9	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k
+8-12/states	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	states	1048576	enumeration
+8-12/states_erasing_bits@1	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	629598	enumeration
+8-12/tau_img	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	tau_img	198	peeling
+8-12/eventual_image	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	eventual_image	3642	peeling
+8-12/recurrent_erasing_bits	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	110	peeling
+8-12/layer_sizes	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	629598*1 200608*1 82318*1 42915*1 25444*1 16361*1 10950*1 7616*1 5403*1 4087*1 3156*1 2460*1 2004*1 1662*1 1352*1 1111*1 942*1 769*1 658*1 557*1 477*1 422*1 361*1 316*1 275*1 245*1 210*1 186*1 164*1 148*1 134*1 120*1 109*1 102*1 92*1 88*1 81*1 73*1 66*1 51*1 46*1 42*1 41*1 39*1 36*1 34*1 30*2 29*1 28*1 26*1 24*1 23*1 22*2 20*1 19*4 18*1 17*7 15*1 14*1 13*3 12*2 10*2 9*4 8*5 7*6 6*17 5*17 4*5 3*8 2*18 1*41	peeling
+8-12/cycle_lengths	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*97 2*896 3*24 4*282 5*8 6*1 8*50 14*4 17*3	cycle walk
+8-12/image_size@1	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	image_size@1	418978	fibres of E^k
+8-12/max_fibre@1	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	14641	fibres of E^k
+8-12/garbage_bits@1	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	14	fibres of E^k
+8-12/uniform_entropy_bits@1	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	2.5272	fibres of E^k
+8-12/image_size@2	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	image_size@2	218370	fibres of E^k
+8-12/max_fibre@2	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	14641	fibres of E^k
+8-12/garbage_bits@2	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	14	fibres of E^k
+8-12/uniform_entropy_bits@2	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	4.1202	fibres of E^k
+8-12/image_size@3	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	image_size@3	136052	fibres of E^k
+8-12/max_fibre@3	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	max_fibre@3	14641	fibres of E^k
+8-12/garbage_bits@3	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@3	14	fibres of E^k
+8-12/uniform_entropy_bits@3	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@3	5.0654	fibres of E^k
+8-12/image_size@10	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	image_size@10	23276	fibres of E^k
+8-12/max_fibre@10	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	max_fibre@10	14641	fibres of E^k
+8-12/garbage_bits@10	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@10	14	fibres of E^k
+8-12/uniform_entropy_bits@10	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@10	7.6990	fibres of E^k
+8-12/image_size@100	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	image_size@100	3902	fibres of E^k
+8-12/max_fibre@100	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	max_fibre@100	32064	fibres of E^k
+8-12/garbage_bits@100	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@100	15	fibres of E^k
+8-12/uniform_entropy_bits@100	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@100	11.5266	fibres of E^k
+8-12/image_size@198	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	image_size@198	3642	fibres of E^k
+8-12/max_fibre@198	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	max_fibre@198	37878	fibres of E^k
+8-12/garbage_bits@198	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@198	16	fibres of E^k
+8-12/uniform_entropy_bits@198	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@198	11.9238	fibres of E^k
+8-12/image_size@199	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	image_size@199	3642	fibres of E^k
+8-12/max_fibre@199	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	max_fibre@199	37878	fibres of E^k
+8-12/garbage_bits@199	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@199	16	fibres of E^k
+8-12/uniform_entropy_bits@199	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@199	11.9238	fibres of E^k
+8-12/tau_fibre	f66507d	8	12	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	157	fibres of E^k
+8-13/states	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	states	2097152	enumeration
+8-13/states_erasing_bits@1	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	states_erasing_bits@1	9624	enumeration
+8-13/tau_img	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	tau_img	102585	peeling
+8-13/eventual_image	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	eventual_image	69508	peeling
+8-13/recurrent_erasing_bits	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	recurrent_erasing_bits	27	peeling
+8-13/layer_sizes	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	layer_sizes	9624*1 1178*2 1177*7 1176*7 1164*11 1143*8 1117*2 1104*10 1102*1 1089*22 1088*4 1085*5 1077*12 1060*11 1059*9 1047*11 1046*9 1041*1 1040*4 1019*1 1008*19 1000*20 996*5 988*1 979*1 967*6 955*22 950*11 946*2 941*5 932*3 931*4 926*11 924*7 914*13 904*3 903*1 895*5 892*3 891*1 880*6 871*2 859*27 851*3 847*3 846*7 844*9 833*31 822*23 821*28 819*13 812*8 811*2 803*46 795*3 794*17 793*6 790*5 781*7 759*29 755*1 749*3 744*8 729*57 721*25 717*2 705*7 693*2 676*10 674*5 673*2 663*5 651*8 640*11 638*5 628*3 611*5 610*4 608*6 606*21 596*58 589*10 581*2 580*2 567*8 564*15 562*12 556*1 554*3 544*1 539*16 536*25 535*8 533*19 528*9 520*13 511*2 503*2 498*7 497*13 496*16 494*18 489*15 487*60 483*7 482*21 479*11 474*27 465*9 458*36 457*14 449*3 440*4 435*26 432*5 431*31 422*9 421*9 413*52 410*63 407*14 401*24 398*16 396*11 386*12 384*8 381*17 377*23 368*2 363*4 359*9 355*3 352*78 351*19 345*29 343*18 338*4 330*7 329*30 328*24 326*46 311*22 304*62 294*15 291*28 288*20 285*23 282*12 281*6 276*17 270*17 269*15 263*15 262*76 260*38 257*32 248*9 247*4 245*47 240*66 237*67 233*2 232*6 230*42 226*76 223*2 220*7 215*20 214*16 204*3 201*43 199*93 198*3 190*160 188*19 186*139 182*54 181*17 179*26 173*28 171*174 161*2 158*20 155*16 153*11 148*72 144*36 141*16 140*50 138*74 137*91 136*144 135*25 134*51 128*63 122*98 121*87 118*56 116*95 115*25 111*88 110*23 105*15 101*62 99*68 97*16 95*58 93*41 91*93 89*94 88*55 85*1 80*142 79*107 77*48 76*49 74*111 71*29 68*44 66*34 65*144 63*28 62*90 61*320 59*22 58*53 57*5 56*103 55*80 54*22 52*17 50*73 48*99 47*95 46*8 44*206 43*111 42*44 40*421 39*92 36*7 35*160 34*209 31*176 30*51 27*8 23*33 22*423 21*351 20*133 19*172 18*126 16*89 15*1523 14*1036 13*588 12*191 11*48 10*1080 9*337 8*1139 7*1429 6*241 5*1888 4*1358 3*4074 2*731 1*77414	peeling
+8-13/cycle_lengths	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	cycle_lengths	1*105 3*229 5*91 7*17 55*1 69*4 115*13 157*1 215*1 875*1 935*1 1915*4 1957*4 9573*1 39073*1	cycle walk
+8-13/image_size@1	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@1	2087528	fibres of E^k
+8-13/max_fibre@1	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1	8447	fibres of E^k
+8-13/garbage_bits@1	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1	14	fibres of E^k
+8-13/uniform_entropy_bits@1	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1	0.0537	fibres of E^k
+8-13/image_size@2	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@2	2086350	fibres of E^k
+8-13/max_fibre@2	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@2	8447	fibres of E^k
+8-13/garbage_bits@2	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@2	14	fibres of E^k
+8-13/uniform_entropy_bits@2	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@2	0.0548	fibres of E^k
+8-13/image_size@3	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@3	2085172	fibres of E^k
+8-13/max_fibre@3	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@3	8447	fibres of E^k
+8-13/garbage_bits@3	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@3	14	fibres of E^k
+8-13/uniform_entropy_bits@3	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@3	0.0559	fibres of E^k
+8-13/image_size@10	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@10	2076933	fibres of E^k
+8-13/max_fibre@10	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@10	8447	fibres of E^k
+8-13/garbage_bits@10	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@10	14	fibres of E^k
+8-13/uniform_entropy_bits@10	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@10	0.0639	fibres of E^k
+8-13/image_size@100	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@100	1977238	fibres of E^k
+8-13/max_fibre@100	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@100	8447	fibres of E^k
+8-13/garbage_bits@100	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@100	14	fibres of E^k
+8-13/uniform_entropy_bits@100	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@100	0.1630	fibres of E^k
+8-13/image_size@1000	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@1000	1307056	fibres of E^k
+8-13/max_fibre@1000	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@1000	8447	fibres of E^k
+8-13/garbage_bits@1000	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@1000	14	fibres of E^k
+8-13/uniform_entropy_bits@1000	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@1000	0.9574	fibres of E^k
+8-13/image_size@10000	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@10000	250305	fibres of E^k
+8-13/max_fibre@10000	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@10000	8447	fibres of E^k
+8-13/garbage_bits@10000	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@10000	14	fibres of E^k
+8-13/uniform_entropy_bits@10000	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@10000	3.9791	fibres of E^k
+8-13/image_size@102585	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@102585	69508	fibres of E^k
+8-13/max_fibre@102585	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@102585	8447	fibres of E^k
+8-13/garbage_bits@102585	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@102585	14	fibres of E^k
+8-13/uniform_entropy_bits@102585	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@102585	5.7595	fibres of E^k
+8-13/image_size@102586	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	image_size@102586	69508	fibres of E^k
+8-13/max_fibre@102586	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	max_fibre@102586	8447	fibres of E^k
+8-13/garbage_bits@102586	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	garbage_bits@102586	14	fibres of E^k
+8-13/uniform_entropy_bits@102586	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	uniform_entropy_bits@102586	5.7595	fibres of E^k
+8-13/tau_fibre	f66507d	8	13	cells=all heads=0:0 marks=clear ticks=0	tau_fibre	1	fibres of E^k

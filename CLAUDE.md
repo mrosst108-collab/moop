@@ -64,14 +64,14 @@ There is no separate lint step; the build uses `-Wall -Wextra -Wpedantic` and wa
 ## Toolchain notes
 
 - The Makefile probes the compiler and uses `-std=c23` when supported, falling back to `-std=c2x` (GCC 13, the compiler in this environment, only knows `c2x`). Both mean C23; write C23 code.
-- `tests/test_state_model.c` checks the claims of `docs/model-v0.2.md`; `tests/exhaustive.c` enumerates the real core and must reproduce `tests/exhaustive.csv`. A wiring change that alters the CSV must update both it and the definition.
+- `tests/test_state_model.c` checks the claims of `docs/model-v0.2.md`; `tests/exhaustive.c` enumerates the real core and must reproduce `tests/exhaustive.csv`. A wiring change that alters the CSV must update both it and the definition. Likewise `tests/test_epoch_map.c` and `tests/epochs.c` for `docs/model-v0.3.md`, with `tests/audit-results.tsv` (recomputed on every run) and `tests/audit-cards.tsv` (each card must name an assertion that passes — rename one and its card goes stale).
 - Tests come in two layers, both run by `make test`: `tests/test_core.c` (C unit tests linked against everything in `src/` except `main.c`, built to `build/test_core`) and `tests/run_tests.sh` (POSIX-sh smoke tests against the binaries, using the `check` expected-vs-actual helper). Add C tests for core semantics, `check` lines for CLI behavior.
 
 ## Structure and state
 
 - `src/` — interpreter sources. All `.c` files in `src/` are compiled and linked into the single `moop` binary (`src/moop.h` holds the version constant). `src/tapeloop.{h,c}` is the computational core; `src/gates.{h,c}` the reversible operators; `src/logic.{h,c}` the irreversible operators; `src/ram.{h,c}` user-facing memory; `src/actor.{h,c}` the actor runtime; `src/proto.{h,c}` the generative proto hierarchy; `src/encode.{h,c}` the value-onto-tapes encoding; `src/lexer.{h,c}`, `src/parser.{h,c}`, `src/eval.{h,c}` the interpreter pipeline.
 - `docs/model.md` — the core model's design rationale and open questions; keep it in sync with wiring changes.
-- `docs/model-v0.2.md` — the formal definition: state, the three operator classes, pruning semantics; each claim names its test. `docs/model-v0.1.md` is a historical record.
+- `docs/model-v0.2.md` — the formal definition: state, the three operator classes, pruning semantics; each claim names its test. `docs/model-v0.3.md` builds on it: the epoch map (C API only, not an interpreter operation), its eventual image, and cumulative loss. `docs/model-v0.1.md` is a historical record.
 - `docs/syntax.md` — surface syntax design notes and decisions.
 - `docs/derivation.md` — the design methodology: moop as a derived language, the deletion test, and what a feature proposal must prove.
 - `tests/` — see the test layers above.

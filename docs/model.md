@@ -1,7 +1,8 @@
 # The moop computational core
 
 The formal definition — state, operator classes, pruning semantics and the
-tests behind each claim — is [model-v0.2.md](model-v0.2.md).
+tests behind each claim — is [model-v0.2.md](model-v0.2.md); repeated epochs
+are defined in [model-v0.3.md](model-v0.3.md).
 
 The central primitive of moop is a single **CCNOT (Toffoli) gate** connected
 to two **counter-rotating circular Turing tapes** ("loops").
