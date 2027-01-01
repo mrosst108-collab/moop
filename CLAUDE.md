@@ -26,7 +26,7 @@ The central primitive is a **CCNOT (Toffoli) gate connected to two counter-rotat
 
 Any change to the core (wiring, gate placement, tape encoding) must preserve both properties and keep those tests passing.
 
-**Causal pruning is the one sanctioned exception.** Cells are marked into the causal web when they participate in an actual firing; `moop_core_prune()` zeroes unmarked (causally inert) cells — whose values are provably independent of the rest of the state — and `moop_core_run()` auto-prunes at each epoch boundary (`lcm(len_a, len_b)` ticks). Pruning is explicit, irreversible, and resets the causal epoch: the round-trip guarantee holds *between* prunes, never across them. Marks/ticks are heuristic metadata, not reversible state. Don't add any other information-losing path to the core.
+**Causal pruning is the one sanctioned exception.** Cells are marked into the causal web when they participate in an actual firing; `moop_core_prune()` zeroes unmarked (causally inert) cells — they took part in no firing, so zeroing them preserves the elapsed epoch; they are *not* independent of the rest of the state, since an unmarked 0 may have prevented a firing — and `moop_core_run()` auto-prunes at each epoch boundary (`lcm(len_a, len_b)` ticks). Pruning is explicit, irreversible, and resets the causal epoch: the round-trip guarantee holds *between* prunes, never across them. Marks and ticks are state (they decide what and when pruning erases) but not reversible state: the round trip covers (cells, heads) only. Don't add any other information-losing path to the core.
 
 The gate wiring is an initial design and expected to iterate — keep wiring decisions confined to `src/tapeloop.c` and update `docs/model.md` when they change.
 
@@ -64,12 +64,14 @@ There is no separate lint step; the build uses `-Wall -Wextra -Wpedantic` and wa
 ## Toolchain notes
 
 - The Makefile probes the compiler and uses `-std=c23` when supported, falling back to `-std=c2x` (GCC 13, the compiler in this environment, only knows `c2x`). Both mean C23; write C23 code.
+- `tests/test_state_model.c` checks the claims of `docs/model-v0.2.md`; `tests/exhaustive.c` enumerates the real core and must reproduce `tests/exhaustive.csv`. A wiring change that alters the CSV must update both it and the definition.
 - Tests come in two layers, both run by `make test`: `tests/test_core.c` (C unit tests linked against everything in `src/` except `main.c`, built to `build/test_core`) and `tests/run_tests.sh` (POSIX-sh smoke tests against the binaries, using the `check` expected-vs-actual helper). Add C tests for core semantics, `check` lines for CLI behavior.
 
 ## Structure and state
 
 - `src/` — interpreter sources. All `.c` files in `src/` are compiled and linked into the single `moop` binary (`src/moop.h` holds the version constant). `src/tapeloop.{h,c}` is the computational core; `src/gates.{h,c}` the reversible operators; `src/logic.{h,c}` the irreversible operators; `src/ram.{h,c}` user-facing memory; `src/actor.{h,c}` the actor runtime; `src/proto.{h,c}` the generative proto hierarchy; `src/encode.{h,c}` the value-onto-tapes encoding; `src/lexer.{h,c}`, `src/parser.{h,c}`, `src/eval.{h,c}` the interpreter pipeline.
 - `docs/model.md` — the core model's design rationale and open questions; keep it in sync with wiring changes.
+- `docs/model-v0.2.md` — the formal definition: state, the three operator classes, pruning semantics; each claim names its test. `docs/model-v0.1.md` is a historical record.
 - `docs/syntax.md` — surface syntax design notes and decisions.
 - `docs/derivation.md` — the design methodology: moop as a derived language, the deletion test, and what a feature proposal must prove.
 - `tests/` — see the test layers above.

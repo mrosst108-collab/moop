@@ -22,8 +22,8 @@ both loops, so there is no designated program tape — code rewrites code —
 while every tick remains exactly invertible. The system is causally closed:
 running any state backward recovers the program that produced it.
 
-The loops auto-prune: cells that stay causally unrelated to the rest of the
-state through a full alignment cycle are discarded at the epoch boundary —
+The loops auto-prune: cells that take part in no firing through a full
+alignment cycle are discarded at the epoch boundary —
 the machine's single, explicit act of forgetting.
 
 Around that core sit two segregated memory systems with matching operator
@@ -32,7 +32,8 @@ CCNOT, SWAP), and conventional user-facing RAM driven by irreversible ones
 (AND, OR, NAND, NOR, XOR, MAYBE). MAYBE is the one bridge between the
 layers: an unpredictable-looking but replayable truth value drawn from the
 reversible core. See [docs/model.md](docs/model.md) for the wiring and open
-design questions.
+design questions, and [docs/model-v0.2.md](docs/model-v0.2.md) for the formal
+definition.
 
 ## Building
 

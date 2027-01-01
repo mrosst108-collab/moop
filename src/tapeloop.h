@@ -30,14 +30,16 @@
  * Causal pruning. Each loop carries causal marks: a cell is marked the
  * first time it participates in a firing (both controls set, so state
  * actually changes). Cells still unmarked when moop_core_prune() runs are
- * causally unrelated to the rest of the current state — zeroing them loses
- * only their own value, nothing about any other cell. Pruning is the one
+ * zeroed: they took part in no firing, so the elapsed epoch replays the
+ * same without them. They are not independent of the other cells — an
+ * unmarked 0 may have prevented a firing. Pruning is the one
  * sanctioned act of forgetting in the system layer: it is irreversible, it
  * starts a fresh causal epoch (marks and tick count reset), and the
  * step/step_back round-trip guarantee holds BETWEEN prunes, not across
  * them. moop_core_run() auto-prunes at every epoch boundary (one full
- * alignment cycle, lcm(len_a, len_b) ticks). Marks and ticks are heuristic
- * metadata, not part of the reversible state.
+ * alignment cycle, lcm(len_a, len_b) ticks). Marks and ticks
+ * are state — they decide what and when pruning erases — but the
+ * round-trip guarantee covers cells and heads only, not them.
  */
 
 typedef struct {

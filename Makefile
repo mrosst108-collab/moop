@@ -6,7 +6,7 @@ BUILD   := build
 BIN     := $(BUILD)/moop
 SRC     := $(wildcard src/*.c)
 OBJ     := $(SRC:src/%.c=$(BUILD)/%.o)
-TESTBIN := $(BUILD)/test_core
+TESTBIN := $(BUILD)/test_core $(BUILD)/test_state_model
 
 all: $(BIN)
 
@@ -21,10 +21,14 @@ $(BUILD)/%.o: src/%.c $(HDR) | $(BUILD)
 $(BUILD):
 	mkdir -p $(BUILD)
 
-$(TESTBIN): tests/test_core.c $(filter-out $(BUILD)/main.o,$(OBJ)) | $(BUILD)
-	$(CC) $(CFLAGS) -Isrc -o $@ $^
+$(TESTBIN): $(BUILD)/%: tests/%.c tests/body.h $(filter-out $(BUILD)/main.o,$(OBJ)) | $(BUILD)
+	$(CC) $(CFLAGS) -Isrc -o $@ $(filter-out %.h,$^)
 
-test: $(BIN) $(TESTBIN)
+# Optimized: it runs the core over millions of states.
+$(BUILD)/exhaustive: tests/exhaustive.c tests/body.h src/tapeloop.c src/gates.c $(HDR) | $(BUILD)
+	$(CC) $(CFLAGS) -O2 -Isrc -o $@ $(filter %.c,$^)
+
+test: $(BIN) $(TESTBIN) $(BUILD)/exhaustive
 	sh tests/run_tests.sh
 
 clean:

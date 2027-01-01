@@ -81,7 +81,7 @@ derived from the state itself. Provenance needs no pointer, no log, no
 metadata; derivation is the machine's native direction, both ways.
 Causal pruning is then exactly the discharge of premises that were
 never used in any inference — the one sanctioned act of forgetting,
-performed only on what provably contributed nothing.
+performed only on what took part in no firing.
 
 ## What this demands of future work
 
